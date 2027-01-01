@@ -3,6 +3,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val envVersionCode = System.getenv("QB_VERSION_CODE")?.toIntOrNull() ?: 10
+val envVersionName = System.getenv("QB_VERSION_NAME")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "1.0.4"
+val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+val hasReleaseKeystore = !keystorePath.isNullOrBlank() && file(keystorePath).exists()
+
 android {
     namespace = "com.quickbeam.app"
     compileSdk = 34
@@ -11,13 +16,26 @@ android {
         applicationId = "com.quickbeam.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = envVersionCode
+        versionName = envVersionName
+    }
+
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = file(keystorePath!!)
+                storeType = "PKCS12"
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = if (hasReleaseKeystore) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
