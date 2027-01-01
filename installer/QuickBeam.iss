@@ -14,6 +14,7 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=..\dist
 OutputBaseFilename=QuickBeam-Setup
+SetupIconFile=..\windows\app.ico
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

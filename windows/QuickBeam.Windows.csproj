@@ -11,6 +11,7 @@
     <Authors>QuickBeam</Authors>
     <Product>QuickBeam</Product>
     <Description>Fast encrypted LAN/WAN file transfer between Windows and Android</Description>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <PublishSingleFile>false</PublishSingleFile>
   </PropertyGroup>
 </Project>
