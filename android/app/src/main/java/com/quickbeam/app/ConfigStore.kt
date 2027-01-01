@@ -9,16 +9,14 @@ class ConfigStore(context: Context) {
     private val prefs = context.getSharedPreferences("quickbeam_prefs", Context.MODE_PRIVATE)
     private val lock = Any()
 
-    var deviceId: String
+    val deviceId: String
         get() = synchronized(lock) {
-            var id = prefs.getString("deviceId", null)
-            if (id.isNullOrBlank()) {
-                id = Crypto.toHex(Crypto.randomBytes(16))
-                prefs.edit().putString("deviceId", id).apply()
-            }
-            id
+            val existing = prefs.getString("deviceId", null)
+            if (!existing.isNullOrBlank()) return@synchronized existing
+            val generated = Crypto.toHex(Crypto.randomBytes(16))
+            prefs.edit().putString("deviceId", generated).apply()
+            generated
         }
-        private set(_) {}
 
     var deviceName: String
         get() = prefs.getString("deviceName", null)?.takeIf { it.isNotBlank() }
