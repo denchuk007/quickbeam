@@ -21,7 +21,7 @@ public sealed class SendDialog : Form
     private readonly TextBox _manualIp = new()
     {
         Dock = DockStyle.Fill,
-        PlaceholderText = "192.168.1.15:45679 (необязательно)",
+        PlaceholderText = Strings.SendManualPlaceholder,
         Font = new Font("Segoe UI", 9.5f),
         BackColor = Theme.ConsoleBg,
         ForeColor = Theme.Text,
@@ -34,7 +34,7 @@ public sealed class SendDialog : Form
         AutoSize = false,
         Font = new Font("Segoe UI", 9f),
         ForeColor = Theme.TextMuted,
-        Text = "Выберите устройство для отправки"
+        Text = Strings.SendPickTarget
     };
     private readonly RoundedButton _sendBtn;
     private readonly RoundedButton _cancelBtn;
@@ -51,7 +51,7 @@ public sealed class SendDialog : Form
         _files = files;
 
         Icon = Theme.CreateAppIcon();
-        Text = "QuickBeam — Отправка файла";
+        Text = Strings.SendDialogTitle;
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96F, 96F);
         Font = new Font("Segoe UI", 9.5f);
@@ -66,8 +66,8 @@ public sealed class SendDialog : Form
         TopMost = true;
         HandleCreated += (_, _) => Theme.ApplyDarkTitleBar(this);
 
-        _sendBtn = Theme.MakeButton("Отправить", primary: true, minWidth: 130);
-        _cancelBtn = Theme.MakeButton("Закрыть", minWidth: 105);
+        _sendBtn = Theme.MakeButton(Strings.BtnSend, primary: true, minWidth: 130);
+        _cancelBtn = Theme.MakeButton(Strings.BtnClose, minWidth: 105);
 
         var root = new TableLayoutPanel
         {
@@ -84,8 +84,8 @@ public sealed class SendDialog : Form
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         var filesText = files.Length == 1
-            ? $"Файл: {Path.GetFileName(files[0])}"
-            : $"Файлов: {files.Length} ({string.Join(", ", files.Take(2).Select(Path.GetFileName))}...)";
+            ? Strings.FileLabel(Path.GetFileName(files[0]))
+            : Strings.FilesLabel(files.Length, string.Join(", ", files.Take(2).Select(Path.GetFileName)));
         root.Controls.Add(new Label
         {
             Text = filesText,
@@ -112,7 +112,7 @@ public sealed class SendDialog : Form
         manualRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         manualRow.Controls.Add(new Label
         {
-            Text = "IP:порт вручную:",
+            Text = Strings.SendManualLabel,
             AutoSize = true,
             ForeColor = Theme.TextMuted,
             Anchor = AnchorStyles.Left,
@@ -172,27 +172,27 @@ public sealed class SendDialog : Form
             else if (rel.TryGetValue(p.Id, out _))
             {
                 _items.Add(new TargetItem(p, "", 0, true));
-                _peerList.Items.Add($"[Relay]  {p.Name} ({p.Platform}) — онлайн через интернет");
+                _peerList.Items.Add($"[Relay]  {p.Name} ({p.Platform}) — {Strings.RelayOnlineLabel}");
             }
             else
             {
                 _items.Add(new TargetItem(p, p.LastAddress ?? "", p.LastPort, false));
-                var addr = string.IsNullOrWhiteSpace(p.LastAddress) ? "офлайн" : $"IP {p.LastAddress}:{p.LastPort}";
-                _peerList.Items.Add($"[Сопряжён]  {p.Name} ({p.Platform}) — {addr}");
+                var addr = string.IsNullOrWhiteSpace(p.LastAddress) ? Strings.OfflineLabel : $"IP {p.LastAddress}:{p.LastPort}";
+                _peerList.Items.Add($"[{Strings.PairedBadge}]  {p.Name} ({p.Platform}) — {addr}");
             }
         }
 
         if (_peerList.Items.Count > 0)
             _peerList.SelectedIndex = 0;
         else
-            _status.Text = "Нет сопряжённых устройств. Сначала выполните сопряжение (PIN).";
+            _status.Text = Strings.SendNoPaired;
     }
 
     private async Task SendAsync()
     {
         if (_peerList.SelectedIndex < 0 || _peerList.SelectedIndex >= _items.Count)
         {
-            MessageBox.Show(this, "Выберите сопряжённое устройство из списка.", "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, Strings.SendPickWarning, "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
@@ -212,7 +212,7 @@ public sealed class SendDialog : Form
 
         if (!useRelay && string.IsNullOrWhiteSpace(host))
         {
-            MessageBox.Show(this, "Устройство не найдено в сети. Укажите IP:порт вручную или настройте Relay.", "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, Strings.SendOfflineWarning, "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
@@ -227,7 +227,7 @@ public sealed class SendDialog : Form
             {
                 var file = _files[i];
                 var fileName = Path.GetFileName(file);
-                _status.Text = $"Отправка ({i + 1}/{_files.Length}): {fileName}...";
+                _status.Text = Strings.SendingItem(i + 1, _files.Length, fileName);
 
                 Action<long, long> onProg = (sent, total) =>
                 {
@@ -246,7 +246,7 @@ public sealed class SendDialog : Form
                     await _client.SendFileDirectAsync(host, port, target.Peer, file, onProg, _cts.Token);
             }
 
-            _status.Text = "✓ Готово! Файл(ы) успешно отправлены.";
+            _status.Text = Strings.SendDone;
             _status.ForeColor = Theme.Success;
             _progress.Value = 100;
             await Task.Delay(700);
@@ -254,18 +254,17 @@ public sealed class SendDialog : Form
         }
         catch (OperationCanceledException)
         {
-            _status.Text = "Отправка отменена.";
+            _status.Text = Strings.SendCanceled;
         }
         catch (Exception ex)
         {
-            _status.Text = "Ошибка отправки.";
+            _status.Text = Strings.SendError;
             _status.ForeColor = Theme.Warning;
-            MessageBox.Show(this, $"Не удалось отправить файл:\n{ex.Message}", "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, Strings.SendFailedBody(ex.Message), "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally
         {
-            if (!IsDisposed)
-                _sendBtn.Enabled = true;
+            if (!IsDisposed) _sendBtn.Enabled = true;
         }
     }
 

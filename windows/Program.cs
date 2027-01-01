@@ -38,6 +38,8 @@ internal static class Program
         }
 
         var store = new ConfigStore();
+        Strings.Apply(store.Config.Language);
+        Theme.Apply(store.Config.Theme);
         var pairing = new PairingState();
         var discovery = new DiscoveryService(store);
         var server = new TransferServer(store, pairing);

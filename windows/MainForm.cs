@@ -13,141 +13,34 @@ public sealed class MainForm : Form
     private readonly NotifyIcon _tray;
     private readonly Icon _appIcon;
 
-    private readonly Panel _devicesPage = new() { Dock = DockStyle.Fill, BackColor = Theme.Bg };
-    private readonly Panel _settingsPage = new() { Dock = DockStyle.Fill, BackColor = Theme.Bg, Visible = false };
-    private readonly RoundedButton _tabDevicesBtn;
-    private readonly RoundedButton _tabSettingsBtn;
-    private readonly RoundedButton _exitBtn;
-
-    private readonly ListBox _discoveredList = new()
-    {
-        Dock = DockStyle.Fill,
-        Font = new Font("Segoe UI", 9.5f),
-        BackColor = Theme.Surface,
-        ForeColor = Theme.Text,
-        BorderStyle = BorderStyle.None,
-        DrawMode = DrawMode.OwnerDrawFixed,
-        ItemHeight = 58,
-        IntegralHeight = false
-    };
-
-    private readonly ListBox _pairedList = new()
-    {
-        Dock = DockStyle.Fill,
-        Font = new Font("Segoe UI", 9.5f),
-        BackColor = Theme.Surface,
-        ForeColor = Theme.Text,
-        BorderStyle = BorderStyle.None,
-        DrawMode = DrawMode.OwnerDrawFixed,
-        ItemHeight = 58,
-        IntegralHeight = false
-    };
-
-    private readonly TextBox _logBox = new()
-    {
-        Dock = DockStyle.Fill,
-        Multiline = true,
-        ReadOnly = true,
-        ScrollBars = ScrollBars.Vertical,
-        BackColor = Theme.ConsoleBg,
-        ForeColor = Theme.TextMuted,
-        BorderStyle = BorderStyle.None,
-        Font = new Font("Consolas", 9f)
-    };
-
-    private readonly Label _subtitleLabel = new()
-    {
-        AutoSize = true,
-        Font = new Font("Segoe UI", 9f),
-        ForeColor = Theme.TextMuted,
-        BackColor = Color.Transparent
-    };
-
-    private readonly Label _pinLabel = new()
-    {
-        Text = "PIN не активен",
-        Font = new Font("Segoe UI Semibold", 10.5f),
-        ForeColor = Theme.TextMuted,
-        AutoSize = true,
-        TextAlign = ContentAlignment.MiddleCenter
-    };
-    private readonly RoundedCard _pinCard = new()
-    {
-        CornerRadius = 8,
-        FillColor = Theme.SurfaceAlt,
-        BorderColor = Theme.Border,
-        Padding = new Padding(12, 6, 12, 6),
-        AutoSize = true,
-        Height = 36
-    };
-
-    private readonly Label _ipLabel = new()
-    {
-        AutoSize = false,
-        Dock = DockStyle.Fill,
-        Font = new Font("Segoe UI", 9f),
-        ForeColor = Theme.TextMuted,
-        AutoEllipsis = true,
-        TextAlign = ContentAlignment.MiddleLeft
-    };
-
-    private readonly Label _relayStatus = new()
-    {
-        AutoSize = true,
-        Font = new Font("Segoe UI Semibold", 9f),
-        ForeColor = Theme.TextMuted,
-        TextAlign = ContentAlignment.MiddleRight
-    };
-
-    private readonly TextBox _nameBox = new()
-    {
-        Dock = DockStyle.Fill,
-        Font = new Font("Segoe UI", 10f),
-        BackColor = Theme.ConsoleBg,
-        ForeColor = Theme.Text,
-        BorderStyle = BorderStyle.FixedSingle
-    };
-    private readonly TextBox _dirBox = new()
-    {
-        Dock = DockStyle.Fill,
-        ReadOnly = true,
-        Font = new Font("Segoe UI", 10f),
-        BackColor = Theme.ConsoleBg,
-        ForeColor = Theme.Text,
-        BorderStyle = BorderStyle.FixedSingle
-    };
-    private readonly TextBox _relayBox = new()
-    {
-        Dock = DockStyle.Fill,
-        Font = new Font("Segoe UI", 10f),
-        BackColor = Theme.ConsoleBg,
-        ForeColor = Theme.Text,
-        BorderStyle = BorderStyle.FixedSingle,
-        PlaceholderText = "ws://ip:45680/ws (необязательно)"
-    };
-    private readonly CheckBox _contextMenuChk = new()
-    {
-        Text = "Добавить «Отправить через QuickBeam» в меню Проводника",
-        AutoSize = true,
-        Font = new Font("Segoe UI", 9.5f),
-        ForeColor = Theme.Text
-    };
-    private readonly CheckBox _autostartChk = new()
-    {
-        Text = "Запускать вместе с Windows (свернуто в трей)",
-        AutoSize = true,
-        Font = new Font("Segoe UI", 9.5f),
-        ForeColor = Theme.Text
-    };
-    private readonly Label _settingsSavedLabel = new()
-    {
-        AutoSize = true,
-        Font = new Font("Segoe UI Semibold", 9.5f),
-        ForeColor = Theme.Success,
-        Text = ""
-    };
-
+    private readonly List<string> _logLines = new();
+    private UpdateInfo? _availableUpdate;
+    private string? _activePin;
+    private bool _showingSettings;
     private bool _allowClose;
+
+    private Panel _devicesPage = null!;
+    private Panel _settingsPage = null!;
+    private RoundedButton _tabDevicesBtn = null!;
+    private RoundedButton _tabSettingsBtn = null!;
+    private RoundedButton _updateBtn = null!;
+    private ListBox _discoveredList = null!;
+    private ListBox _pairedList = null!;
+    private TextBox _logBox = null!;
+    private Label _subtitleLabel = null!;
+    private Label _pinLabel = null!;
+    private RoundedCard _pinCard = null!;
+    private Label _ipLabel = null!;
+    private Label _relayStatus = null!;
+
+    private TextBox _nameBox = null!;
+    private TextBox _dirBox = null!;
+    private TextBox _relayBox = null!;
+    private ComboBox _langCombo = null!;
+    private ComboBox _themeCombo = null!;
+    private CheckBox _contextMenuChk = null!;
+    private CheckBox _autostartChk = null!;
+    private Label _settingsSavedLabel = null!;
 
     public MainForm(
         ConfigStore store,
@@ -167,46 +60,30 @@ public sealed class MainForm : Form
 
         _appIcon = Theme.CreateAppIcon();
         Icon = _appIcon;
-        Text = $"QuickBeam — Передача файлов ({_store.Config.DeviceName})";
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96F, 96F);
         Font = new Font("Segoe UI", 9.5f);
-        BackColor = Theme.Bg;
-        ForeColor = Theme.Text;
-        Width = 900;
-        Height = 660;
+        Width = 920;
+        Height = 680;
         MinimumSize = new Size(780, 560);
         StartPosition = FormStartPosition.CenterScreen;
         DoubleBuffered = true;
 
-        _tabDevicesBtn = Theme.MakeButton("Устройства", primary: true, minWidth: 120);
-        _tabSettingsBtn = Theme.MakeButton("Настройки", primary: false, minWidth: 115);
-        _exitBtn = Theme.MakeButton("Выход", danger: true, minWidth: 88);
-
-        // Tray icon
-        var trayMenu = new ContextMenuStrip();
-        trayMenu.Items.Add("Открыть QuickBeam", null, (_, _) => ShowFromTray());
-        trayMenu.Items.Add("Отправить файл...", null, (_, _) => PickAndSendFile());
-        trayMenu.Items.Add("Открыть папку загрузок", null, (_, _) => OpenDownloads());
-        trayMenu.Items.Add(new ToolStripSeparator());
-        trayMenu.Items.Add("Выход", null, (_, _) => ExitApp());
-
         _tray = new NotifyIcon
         {
             Icon = _appIcon,
-            Text = "QuickBeam — Передача файлов",
-            ContextMenuStrip = trayMenu,
             Visible = true
         };
         _tray.DoubleClick += (_, _) => ShowFromTray();
 
         HandleCreated += (_, _) => Theme.ApplyDarkTitleBar(this);
 
-        BuildUi();
+        BuildTrayMenu();
+        RebuildUi();
         HookEvents();
-        RefreshPeers();
-        RefreshPaired();
-        RefreshIps();
+
+        // Check for updates asynchronously on startup
+        _ = CheckForUpdatesAsync();
 
         if (startInTray)
         {
@@ -216,17 +93,125 @@ public sealed class MainForm : Form
         }
     }
 
-    private void BuildUi()
+    private void BuildTrayMenu()
     {
+        _tray.Text = Strings.AppTitle;
+        var trayMenu = new ContextMenuStrip();
+        trayMenu.Items.Add(Strings.BtnOpen, null, (_, _) => ShowFromTray());
+        trayMenu.Items.Add(Strings.BtnSendFile, null, (_, _) => PickAndSendFile());
+        trayMenu.Items.Add(Strings.BtnDownloads, null, (_, _) => OpenDownloads());
+        trayMenu.Items.Add(new ToolStripSeparator());
+        trayMenu.Items.Add(Strings.BtnExit, null, (_, _) => ExitApp());
+        _tray.ContextMenuStrip = trayMenu;
+    }
+
+    private void RebuildUi()
+    {
+        SuspendLayout();
+        Controls.Clear();
+
+        Strings.Apply(_store.Config.Language);
+        Theme.Apply(_store.Config.Theme);
+        BackColor = Theme.Bg;
+        ForeColor = Theme.Text;
+        Text = $"{Strings.AppTitle} ({_store.Config.DeviceName})";
+        if (IsHandleCreated) Theme.ApplyDarkTitleBar(this);
+        BuildTrayMenu();
+
+        _devicesPage = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Visible = !_showingSettings };
+        _settingsPage = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Visible = _showingSettings };
+
+        _discoveredList = new ListBox
+        {
+            Dock = DockStyle.Fill,
+            Font = new Font("Segoe UI", 9.5f),
+            BackColor = Theme.Surface,
+            ForeColor = Theme.Text,
+            BorderStyle = BorderStyle.None,
+            DrawMode = DrawMode.OwnerDrawFixed,
+            ItemHeight = 58,
+            IntegralHeight = false
+        };
+        _pairedList = new ListBox
+        {
+            Dock = DockStyle.Fill,
+            Font = new Font("Segoe UI", 9.5f),
+            BackColor = Theme.Surface,
+            ForeColor = Theme.Text,
+            BorderStyle = BorderStyle.None,
+            DrawMode = DrawMode.OwnerDrawFixed,
+            ItemHeight = 58,
+            IntegralHeight = false
+        };
+        _logBox = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true,
+            ReadOnly = true,
+            ScrollBars = ScrollBars.Vertical,
+            BackColor = Theme.ConsoleBg,
+            ForeColor = Theme.TextMuted,
+            BorderStyle = BorderStyle.None,
+            Font = new Font("Consolas", 9f),
+            Text = string.Join(Environment.NewLine, _logLines)
+        };
+        if (_logBox.TextLength > 0) _logBox.AppendText(Environment.NewLine);
+
+        _subtitleLabel = new Label
+        {
+            AutoSize = true,
+            Font = new Font("Segoe UI", 9f),
+            ForeColor = Theme.TextMuted,
+            BackColor = Color.Transparent,
+            Text = Strings.AppSubtitle(_store.Config.DeviceName)
+        };
+        _pinLabel = new Label
+        {
+            Text = _activePin == null ? Strings.PinInactive : Strings.PinActive(_activePin),
+            Font = new Font("Segoe UI Semibold", 10f),
+            ForeColor = _activePin == null ? Theme.TextMuted : Theme.AccentCyan,
+            AutoSize = true,
+            TextAlign = ContentAlignment.MiddleCenter,
+            Dock = DockStyle.Fill
+        };
+        _pinCard = new RoundedCard
+        {
+            CornerRadius = 8,
+            FillColor = Theme.SurfaceAlt,
+            BorderColor = _activePin == null ? Theme.Border : Theme.AccentCyan,
+            Padding = new Padding(12, 6, 12, 6),
+            AutoSize = true,
+            Height = 36
+        };
+        _pinCard.Controls.Add(_pinLabel);
+
+        _ipLabel = new Label
+        {
+            AutoSize = false,
+            Dock = DockStyle.Fill,
+            Font = new Font("Segoe UI", 9f),
+            ForeColor = Theme.TextMuted,
+            AutoEllipsis = true,
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+        _relayStatus = new Label
+        {
+            AutoSize = true,
+            Font = new Font("Segoe UI Semibold", 9f),
+            ForeColor = Theme.TextMuted,
+            TextAlign = ContentAlignment.MiddleRight
+        };
+
         var root = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             BackColor = Theme.Bg,
-            RowCount = 2,
+            RowCount = 3,
             ColumnCount = 1,
             Padding = new Padding(18, 14, 18, 16)
         };
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Header
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Optional Update banner
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         // --- Header ---
@@ -237,21 +222,20 @@ public sealed class MainForm : Form
             ColumnCount = 3,
             RowCount = 1,
             BackColor = Theme.Bg,
-            Margin = new Padding(0, 0, 0, 14)
+            Margin = new Padding(0, 0, 0, 12)
         };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 52));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
-        var iconBox = new PictureBox
+        header.Controls.Add(new PictureBox
         {
             Image = _appIcon.ToBitmap(),
             SizeMode = PictureBoxSizeMode.Zoom,
             Size = new Size(40, 40),
             Margin = new Padding(0, 2, 10, 0),
             BackColor = Color.Transparent
-        };
-        header.Controls.Add(iconBox, 0, 0);
+        }, 0, 0);
 
         var titleStack = new FlowLayoutPanel
         {
@@ -263,15 +247,18 @@ public sealed class MainForm : Form
         };
         titleStack.Controls.Add(new Label
         {
-            Text = "QuickBeam — Передача файлов",
+            Text = Strings.AppTitle,
             AutoSize = true,
-            Font = new Font("Segoe UI Semibold", 14.5f),
+            Font = new Font("Segoe UI Semibold", 14f),
             ForeColor = Theme.Text,
             Margin = new Padding(0, -2, 0, 0)
         });
-        _subtitleLabel.Text = $"{_store.Config.DeviceName}  •  ПК ⇄ Android  •  AES-256-GCM";
         titleStack.Controls.Add(_subtitleLabel);
         header.Controls.Add(titleStack, 1, 0);
+
+        _tabDevicesBtn = Theme.MakeButton(Strings.TabDevices, primary: !_showingSettings, minWidth: 110);
+        _tabSettingsBtn = Theme.MakeButton(Strings.TabSettings, primary: _showingSettings, minWidth: 110);
+        var exitBtn = Theme.MakeButton(Strings.BtnExit, danger: true, minWidth: 84);
 
         var navPanel = new FlowLayoutPanel
         {
@@ -279,42 +266,65 @@ public sealed class MainForm : Form
             AutoSize = true,
             WrapContents = false,
             Anchor = AnchorStyles.Right,
-            Margin = new Padding(0, 4, 0, 0)
+            Margin = new Padding(0, 4, 0, 0),
+            BackColor = Theme.Bg
         };
         _tabDevicesBtn.Margin = new Padding(0, 0, 8, 0);
-        _tabDevicesBtn.Click += (_, _) => SwitchTab(true);
+        _tabDevicesBtn.Click += (_, _) => SwitchTab(false);
         _tabSettingsBtn.Margin = new Padding(0, 0, 8, 0);
-        _tabSettingsBtn.Click += (_, _) => SwitchTab(false);
-        _exitBtn.Click += (_, _) => ExitApp();
-        navPanel.Controls.Add(_tabDevicesBtn);
-        navPanel.Controls.Add(_tabSettingsBtn);
-        navPanel.Controls.Add(_exitBtn);
+        _tabSettingsBtn.Click += (_, _) => SwitchTab(true);
+        exitBtn.Click += (_, _) => ExitApp();
+        navPanel.Controls.AddRange(new Control[] { _tabDevicesBtn, _tabSettingsBtn, exitBtn });
         header.Controls.Add(navPanel, 2, 0);
-
         root.Controls.Add(header, 0, 0);
 
+        // --- Update banner button ---
+        _updateBtn = Theme.MakeButton(
+            _availableUpdate != null ? Strings.UpdateAvailable(_availableUpdate.LatestTag) : "",
+            success: true,
+            minWidth: 220);
+        _updateBtn.Dock = DockStyle.Fill;
+        _updateBtn.Height = 36;
+        _updateBtn.Visible = _availableUpdate != null;
+        _updateBtn.Margin = new Padding(0, 0, 0, 12);
+        _updateBtn.Click += (_, _) =>
+        {
+            if (_availableUpdate != null)
+                Process.Start(new ProcessStartInfo(_availableUpdate.DownloadUrl) { UseShellExecute = true });
+        };
+        root.Controls.Add(_updateBtn, 0, 1);
+
+        // --- Pages ---
         var contentHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
         BuildDevicesPage();
         BuildSettingsPage();
         contentHost.Controls.Add(_devicesPage);
         contentHost.Controls.Add(_settingsPage);
-        root.Controls.Add(contentHost, 0, 1);
+        root.Controls.Add(contentHost, 0, 2);
 
         Controls.Add(root);
+
+        RefreshPeers();
+        RefreshPaired();
+        RefreshIps();
+        ResumeLayout(true);
     }
 
-    private void SwitchTab(bool showDevices)
+    private void SwitchTab(bool showSettings)
     {
-        _devicesPage.Visible = showDevices;
-        _settingsPage.Visible = !showDevices;
+        _showingSettings = showSettings;
+        _devicesPage.Visible = !showSettings;
+        _settingsPage.Visible = showSettings;
 
-        _tabDevicesBtn.BaseColor = showDevices ? Theme.Primary : Theme.Surface;
-        _tabDevicesBtn.HoverColor = showDevices ? Theme.PrimaryHover : Color.FromArgb(42, 57, 80);
-        _tabDevicesBtn.BorderColor = showDevices ? Color.Transparent : Theme.Border;
+        _tabDevicesBtn.BaseColor = !showSettings ? Theme.Primary : Theme.Surface;
+        _tabDevicesBtn.HoverColor = !showSettings ? Theme.PrimaryHover : Theme.ButtonHover;
+        _tabDevicesBtn.BorderColor = !showSettings ? Color.Transparent : Theme.Border;
+        _tabDevicesBtn.ForeColor = !showSettings ? Color.White : Theme.Text;
 
-        _tabSettingsBtn.BaseColor = !showDevices ? Theme.Primary : Theme.Surface;
-        _tabSettingsBtn.HoverColor = !showDevices ? Theme.PrimaryHover : Color.FromArgb(42, 57, 80);
-        _tabSettingsBtn.BorderColor = !showDevices ? Color.Transparent : Theme.Border;
+        _tabSettingsBtn.BaseColor = showSettings ? Theme.Primary : Theme.Surface;
+        _tabSettingsBtn.HoverColor = showSettings ? Theme.PrimaryHover : Theme.ButtonHover;
+        _tabSettingsBtn.BorderColor = showSettings ? Color.Transparent : Theme.Border;
+        _tabSettingsBtn.ForeColor = showSettings ? Color.White : Theme.Text;
 
         _tabDevicesBtn.Invalidate();
         _tabSettingsBtn.Invalidate();
@@ -331,12 +341,11 @@ public sealed class MainForm : Form
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // Action bar
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 60));    // Devices cards
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));   // Status bar
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 40));    // Log card
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 60));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 40));
 
-        // Action bar
         var actions = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -346,30 +355,27 @@ public sealed class MainForm : Form
             Margin = new Padding(0, 0, 0, 12),
             BackColor = Theme.Bg
         };
-        var sendBtn = Theme.MakeButton("Отправить файл...", primary: true);
+        var sendBtn = Theme.MakeButton(Strings.BtnSendFile, primary: true);
         sendBtn.Margin = new Padding(0, 0, 8, 6);
         sendBtn.Click += (_, _) => PickAndSendFile();
 
-        var pairBtn = Theme.MakeButton("Показать PIN");
+        var pairBtn = Theme.MakeButton(Strings.BtnShowPin);
         pairBtn.Margin = new Padding(0, 0, 8, 6);
         pairBtn.Click += (_, _) => ShowNewPin();
 
-        var connectBtn = Theme.MakeButton("Сопрячь по IP...");
+        var connectBtn = Theme.MakeButton(Strings.BtnPairIp);
         connectBtn.Margin = new Padding(0, 0, 8, 6);
         connectBtn.Click += async (_, _) => await PairManuallyAsync();
 
-        var openDirBtn = Theme.MakeButton("Папка загрузок");
+        var openDirBtn = Theme.MakeButton(Strings.BtnDownloads);
         openDirBtn.Margin = new Padding(0, 0, 8, 6);
         openDirBtn.Click += (_, _) => OpenDownloads();
 
-        var refreshBtn = Theme.MakeButton("Обновить");
+        var refreshBtn = Theme.MakeButton(Strings.BtnRefresh);
         refreshBtn.Margin = new Padding(0, 0, 12, 6);
         refreshBtn.Click += async (_, _) => await ManualRefreshAsync();
 
-        _pinCard.Controls.Add(_pinLabel);
-        _pinLabel.Dock = DockStyle.Fill;
         _pinCard.Margin = new Padding(0, 0, 0, 6);
-
         actions.Controls.AddRange(new Control[] { sendBtn, pairBtn, connectBtn, openDirBtn, refreshBtn, _pinCard });
         layout.Controls.Add(actions, 0, 0);
         layout.SetColumnSpan(actions, 2);
@@ -381,11 +387,11 @@ public sealed class MainForm : Form
         discLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         discLayout.Controls.Add(new Label
         {
-            Text = "Найдены в сети",
+            Text = Strings.CardDiscovered,
             AutoSize = true,
             Font = new Font("Segoe UI Semibold", 10.5f),
             ForeColor = Theme.Text,
-            Margin = new Padding(2, 0, 0, 2)
+            Margin = new Padding(2, 0, 0, 4)
         }, 0, 0);
         _discoveredList.DrawItem += DrawPeerItem;
         _discoveredList.DoubleClick += async (_, _) => await PairSelectedDiscoveredAsync();
@@ -401,16 +407,16 @@ public sealed class MainForm : Form
         pairedLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         pairedLayout.Controls.Add(new Label
         {
-            Text = "Сопряжённые устройства",
+            Text = Strings.CardPaired,
             AutoSize = true,
             Font = new Font("Segoe UI Semibold", 10.5f),
             ForeColor = Theme.Text,
-            Margin = new Padding(2, 0, 0, 2)
+            Margin = new Padding(2, 0, 0, 4)
         }, 0, 0);
         _pairedList.DrawItem += DrawPairedItem;
         pairedLayout.Controls.Add(_pairedList, 0, 1);
 
-        var rmBtn = Theme.MakeButton("Удалить выбранное", danger: true);
+        var rmBtn = Theme.MakeButton(Strings.BtnRemoveSelected, danger: true);
         rmBtn.Anchor = AnchorStyles.Right;
         rmBtn.Margin = new Padding(0, 8, 0, 0);
         rmBtn.Click += (_, _) => RemoveSelectedPeer();
@@ -449,7 +455,7 @@ public sealed class MainForm : Form
         logLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         logLayout.Controls.Add(new Label
         {
-            Text = "Журнал событий",
+            Text = Strings.CardLog,
             AutoSize = true,
             Font = new Font("Segoe UI Semibold", 9f),
             ForeColor = Theme.TextMuted,
@@ -483,13 +489,83 @@ public sealed class MainForm : Form
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-        _nameBox.Text = _store.Config.DeviceName;
-        _dirBox.Text = _store.Config.DownloadDir;
-        _relayBox.Text = _store.Config.RelayUrl;
-        _contextMenuChk.Checked = ExplorerIntegration.IsContextMenuRegistered();
-        _autostartChk.Checked = ExplorerIntegration.IsAutostartEnabled();
+        _nameBox = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            Font = new Font("Segoe UI", 10f),
+            BackColor = Theme.ConsoleBg,
+            ForeColor = Theme.Text,
+            BorderStyle = BorderStyle.FixedSingle,
+            Text = _store.Config.DeviceName
+        };
+        _dirBox = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            ReadOnly = true,
+            Font = new Font("Segoe UI", 10f),
+            BackColor = Theme.ConsoleBg,
+            ForeColor = Theme.Text,
+            BorderStyle = BorderStyle.FixedSingle,
+            Text = _store.Config.DownloadDir
+        };
+        _relayBox = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            Font = new Font("Segoe UI", 10f),
+            BackColor = Theme.ConsoleBg,
+            ForeColor = Theme.Text,
+            BorderStyle = BorderStyle.FixedSingle,
+            PlaceholderText = Strings.SettingRelayPlaceholder,
+            Text = _store.Config.RelayUrl
+        };
 
-        AddSettingRow(grid, 0, "Имя этого ПК:", _nameBox);
+        _langCombo = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Font = new Font("Segoe UI", 10f),
+            BackColor = Theme.ConsoleBg,
+            ForeColor = Theme.Text,
+            Width = 240
+        };
+        _langCombo.Items.AddRange(new object[] { Strings.OptionSystem, "English", "Русский" });
+        _langCombo.SelectedIndex = _store.Config.Language.ToLowerInvariant() switch { "en" => 1, "ru" => 2, _ => 0 };
+
+        _themeCombo = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Font = new Font("Segoe UI", 10f),
+            BackColor = Theme.ConsoleBg,
+            ForeColor = Theme.Text,
+            Width = 240
+        };
+        _themeCombo.Items.AddRange(new object[] { Strings.OptionThemeSystem, Strings.OptionThemeLight, Strings.OptionThemeDark });
+        _themeCombo.SelectedIndex = _store.Config.Theme.ToLowerInvariant() switch { "light" => 1, "dark" => 2, _ => 0 };
+
+        _contextMenuChk = new CheckBox
+        {
+            Text = Strings.SettingContextMenu,
+            AutoSize = true,
+            Font = new Font("Segoe UI", 9.5f),
+            ForeColor = Theme.Text,
+            Checked = ExplorerIntegration.IsContextMenuRegistered()
+        };
+        _autostartChk = new CheckBox
+        {
+            Text = Strings.SettingAutostart,
+            AutoSize = true,
+            Font = new Font("Segoe UI", 9.5f),
+            ForeColor = Theme.Text,
+            Checked = ExplorerIntegration.IsAutostartEnabled()
+        };
+        _settingsSavedLabel = new Label
+        {
+            AutoSize = true,
+            Font = new Font("Segoe UI Semibold", 9.5f),
+            ForeColor = Theme.Success,
+            Text = ""
+        };
+
+        AddSettingRow(grid, 0, Strings.SettingName, _nameBox);
 
         var dirRow = new TableLayoutPanel
         {
@@ -503,7 +579,7 @@ public sealed class MainForm : Form
         dirRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         dirRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _dirBox.Margin = new Padding(0, 4, 10, 0);
-        var browseBtn = Theme.MakeButton("Обзор...", minWidth: 100);
+        var browseBtn = Theme.MakeButton(Strings.BtnBrowse, minWidth: 100);
         browseBtn.Click += (_, _) =>
         {
             using var dlg = new FolderBrowserDialog { SelectedPath = _dirBox.Text };
@@ -511,17 +587,19 @@ public sealed class MainForm : Form
         };
         dirRow.Controls.Add(_dirBox, 0, 0);
         dirRow.Controls.Add(browseBtn, 1, 0);
-        AddSettingRow(grid, 1, "Папка загрузок:", dirRow);
+        AddSettingRow(grid, 1, Strings.SettingDir, dirRow);
 
-        AddSettingRow(grid, 2, "Relay URL (WAN):", _relayBox);
+        AddSettingRow(grid, 2, Strings.SettingRelay, _relayBox);
+        AddSettingRow(grid, 3, Strings.SettingLanguage, _langCombo);
+        AddSettingRow(grid, 4, Strings.SettingTheme, _themeCombo);
 
         grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         _contextMenuChk.Margin = new Padding(0, 14, 0, 6);
-        grid.Controls.Add(_contextMenuChk, 1, 3);
+        grid.Controls.Add(_contextMenuChk, 1, 5);
 
         grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         _autostartChk.Margin = new Padding(0, 4, 0, 18);
-        grid.Controls.Add(_autostartChk, 1, 4);
+        grid.Controls.Add(_autostartChk, 1, 6);
 
         grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var saveRow = new FlowLayoutPanel
@@ -532,12 +610,12 @@ public sealed class MainForm : Form
             BackColor = Theme.Surface,
             Margin = new Padding(0)
         };
-        var saveBtn = Theme.MakeButton("Сохранить настройки", primary: true, minWidth: 190);
+        var saveBtn = Theme.MakeButton(Strings.BtnSaveSettings, primary: true, minWidth: 190);
         saveBtn.Click += (_, _) => SaveSettings();
         _settingsSavedLabel.Margin = new Padding(14, 9, 0, 0);
         saveRow.Controls.Add(saveBtn);
         saveRow.Controls.Add(_settingsSavedLabel);
-        grid.Controls.Add(saveRow, 1, 5);
+        grid.Controls.Add(saveRow, 1, 7);
 
         card.Controls.Add(grid);
         _settingsPage.Controls.Add(card);
@@ -546,7 +624,7 @@ public sealed class MainForm : Form
     private static void AddSettingRow(TableLayoutPanel panel, int row, string label, Control control)
     {
         panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var lbl = new Label
+        panel.Controls.Add(new Label
         {
             Text = label,
             AutoSize = true,
@@ -554,9 +632,8 @@ public sealed class MainForm : Form
             ForeColor = Theme.TextMuted,
             Anchor = AnchorStyles.Left,
             Margin = new Padding(0, 8, 12, 10)
-        };
+        }, 0, row);
         control.Margin = new Padding(0, 4, 0, 10);
-        panel.Controls.Add(lbl, 0, row);
         panel.Controls.Add(control, 1, row);
     }
 
@@ -569,7 +646,7 @@ public sealed class MainForm : Form
             badge: p.ViaRelay ? "RELAY" : "LAN",
             badgeColor: p.ViaRelay ? Theme.AccentCyan : Theme.Success,
             title: $"{p.Name}  ({p.Platform})",
-            subtitle: p.ViaRelay ? "Доступен через интернет (двойной клик для сопряжения)" : $"{p.Address}:{p.Port}  •  двойной клик для сопряжения");
+            subtitle: p.ViaRelay ? Strings.PeerRelaySub : Strings.PeerLanSub(p.Address, p.Port));
     }
 
     private void DrawPairedItem(object? sender, DrawItemEventArgs e)
@@ -581,7 +658,7 @@ public sealed class MainForm : Form
             badge: p.Platform.ToUpperInvariant(),
             badgeColor: Theme.PrimaryHover,
             title: p.Name,
-            subtitle: string.IsNullOrWhiteSpace(p.LastAddress) ? "Ожидает подключения" : $"Последний IP: {p.LastAddress}:{p.LastPort}");
+            subtitle: string.IsNullOrWhiteSpace(p.LastAddress) ? Strings.PairedWaiting : Strings.PairedLastIp(p.LastAddress, p.LastPort));
     }
 
     private static void DrawListRow(Graphics g, Rectangle bounds, bool selected, string badge, Color badgeColor, string title, string subtitle)
@@ -598,14 +675,13 @@ public sealed class MainForm : Form
             g.FillPath(sel, path);
         }
 
-        // Badge pill — dynamically sized to fit full text at any DPI
         using var badgeFont = new Font("Segoe UI Semibold", 7.5f);
         var badgeSize = TextRenderer.MeasureText(badge, badgeFont);
         int badgeW = Math.Max(56, badgeSize.Width + 16);
         int badgeH = Math.Max(22, badgeSize.Height + 6);
         var badgeRect = new Rectangle(inner.X + 10, inner.Y + (inner.Height - badgeH) / 2, badgeW, badgeH);
         using (var bPath = Theme.RoundedRect(badgeRect, 6))
-        using (var bFill = new SolidBrush(Color.FromArgb(45, badgeColor)))
+        using (var bFill = new SolidBrush(Color.FromArgb(40, badgeColor)))
         using (var bBorder = new Pen(badgeColor, 1f))
         {
             g.FillPath(bFill, bPath);
@@ -619,14 +695,13 @@ public sealed class MainForm : Form
         using var subFont = new Font("Segoe UI", 8.2f);
         int titleH = TextRenderer.MeasureText("Ay", titleFont).Height + 2;
         int subH = TextRenderer.MeasureText("Ay", subFont).Height + 2;
-        int totalTextH = titleH + subH;
-        int startY = inner.Y + Math.Max(2, (inner.Height - totalTextH) / 2);
+        int startY = inner.Y + Math.Max(2, (inner.Height - (titleH + subH)) / 2);
 
-        var titleRect = new Rectangle(textX, startY, inner.Right - textX - 8, titleH);
-        var subRect = new Rectangle(textX, startY + titleH, inner.Right - textX - 8, subH);
-        TextRenderer.DrawText(g, title, titleFont, titleRect, Theme.Text,
+        TextRenderer.DrawText(g, title, titleFont,
+            new Rectangle(textX, startY, inner.Right - textX - 8, titleH), Theme.Text,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
-        TextRenderer.DrawText(g, subtitle, subFont, subRect, Theme.TextMuted,
+        TextRenderer.DrawText(g, subtitle, subFont,
+            new Rectangle(textX, startY + titleH, inner.Right - textX - 8, subH), Theme.TextMuted,
             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
     }
 
@@ -640,7 +715,8 @@ public sealed class MainForm : Form
         _server.LogMessage += msg => SafeUi(() => AppendLog(msg));
         _server.PeerPaired += peer => SafeUi(() =>
         {
-            _pinLabel.Text = "PIN не активен";
+            _activePin = null;
+            _pinLabel.Text = Strings.PinInactive;
             _pinLabel.ForeColor = Theme.TextMuted;
             _pinCard.BorderColor = Theme.Border;
             _pinCard.Invalidate();
@@ -648,49 +724,62 @@ public sealed class MainForm : Form
                 _discovery.MarkPeerSeen(peer.Id, peer.Name, peer.Platform, peer.LastAddress, peer.LastPort);
             RefreshPeers();
             RefreshPaired();
-            _tray.ShowBalloonTip(3000, "QuickBeam", $"Сопряжено устройство: {peer.Name}", ToolTipIcon.Info);
+            _tray.ShowBalloonTip(3000, "QuickBeam", Strings.TrayPaired(peer.Name), ToolTipIcon.Info);
         });
         _server.FileReceived += (peer, path, size) => SafeUi(() => OnFileReceived(peer, path, size));
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        var info = await UpdateChecker.CheckAsync();
+        if (info == null) return;
+        SafeUi(() =>
+        {
+            _availableUpdate = info;
+            _updateBtn.Text = Strings.UpdateAvailable(info.LatestTag);
+            _updateBtn.Visible = true;
+            _updateBtn.Invalidate();
+        });
     }
 
     private void OnFileReceived(string peerName, string savedPath, long size)
     {
         _tray.ShowBalloonTip(
             4000,
-            "QuickBeam — файл получен",
-            $"{Path.GetFileName(savedPath)} ({TransferServer.FormatBytes(size)}) от {peerName}",
+            Strings.TrayReceivedTitle,
+            Strings.TrayReceivedBody(Path.GetFileName(savedPath), TransferServer.FormatBytes(size), peerName),
             ToolTipIcon.Info);
     }
 
     private void ShowNewPin()
     {
-        var pin = _pairing.StartPairing(TimeSpan.FromMinutes(3));
-        _pinLabel.Text = $"PIN: {pin}  •  3 мин";
+        _activePin = _pairing.StartPairing(TimeSpan.FromMinutes(3));
+        _pinLabel.Text = Strings.PinActive(_activePin);
         _pinLabel.ForeColor = Theme.AccentCyan;
         _pinCard.BorderColor = Theme.AccentCyan;
         _pinCard.Invalidate();
-        AppendLog($"Режим сопряжения включён. PIN: {pin} (действует 3 минуты).");
+        AppendLog(Strings.LogPairingEnabled(_activePin));
     }
 
     private void RefreshIps()
     {
         var ips = DiscoveryService.GetLocalIpAddresses();
-        var ipText = ips.Count > 0 ? string.Join("  •  ", ips.Take(4)) : "нет сети";
-        _ipLabel.Text = $"IP: {ipText}  (порт {_store.Config.Port})";
+        var ipText = ips.Count > 0 ? string.Join("  •  ", ips.Take(4)) : Strings.NoNetwork;
+        _ipLabel.Text = Strings.IpLabel(ipText, _store.Config.Port);
 
         if (string.IsNullOrWhiteSpace(_store.Config.RelayUrl))
         {
-            _relayStatus.Text = "● Relay: выключен";
+            _relayStatus.Text = Strings.RelayOff;
             _relayStatus.ForeColor = Theme.TextMuted;
         }
         else if (_relay.IsConnected)
         {
-            _relayStatus.Text = "● Relay: подключён";
+            _relayStatus.Text = Strings.RelayOn;
             _relayStatus.ForeColor = Theme.Success;
         }
         else
         {
-            _relayStatus.Text = "● Relay: переподключение...";
+            _relayStatus.Text = Strings.RelayReconnecting;
             _relayStatus.ForeColor = Theme.Warning;
         }
     }
@@ -716,11 +805,10 @@ public sealed class MainForm : Form
 
     private async Task PairSelectedDiscoveredAsync()
     {
-        if (_discoveredList.SelectedItem is not DiscoveredPeer peer)
-            return;
+        if (_discoveredList.SelectedItem is not DiscoveredPeer peer) return;
         if (peer.ViaRelay)
         {
-            MessageBox.Show(this, "Для первичного сопряжения укажите IP:порт устройства (или используйте одну Wi-Fi сеть).", "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, Strings.PairRelayHint, "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         await PromptAndPairAsync(peer.Address, peer.Port);
@@ -728,7 +816,7 @@ public sealed class MainForm : Form
 
     private async Task PairManuallyAsync()
     {
-        using var dlg = CreateStyledDialog("Сопряжение по IP", 400, 190);
+        using var dlg = CreateStyledDialog(Strings.PairIpTitle, 400, 190);
         var box = new TextBox
         {
             Left = 20, Top = 48, Width = 344,
@@ -738,17 +826,16 @@ public sealed class MainForm : Form
             ForeColor = Theme.Text,
             BorderStyle = BorderStyle.FixedSingle
         };
-        var ok = Theme.MakeButton("Далее", primary: true, minWidth: 110);
+        var ok = Theme.MakeButton(Strings.BtnNext, primary: true, minWidth: 110);
         ok.Left = 254; ok.Top = 98;
         ok.DialogResult = DialogResult.OK;
 
-        dlg.Controls.Add(new Label { Text = "Введите IP:порт целевого устройства:", Left = 20, Top = 20, AutoSize = true, ForeColor = Theme.TextMuted });
+        dlg.Controls.Add(new Label { Text = Strings.PairIpPrompt, Left = 20, Top = 20, AutoSize = true, ForeColor = Theme.TextMuted });
         dlg.Controls.Add(box);
         dlg.Controls.Add(ok);
         dlg.AcceptButton = ok;
 
-        if (dlg.ShowDialog(this) != DialogResult.OK)
-            return;
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
 
         var raw = box.Text.Trim();
         if (string.IsNullOrEmpty(raw)) return;
@@ -760,7 +847,7 @@ public sealed class MainForm : Form
 
     private async Task PromptAndPairAsync(string host, int port)
     {
-        using var dlg = CreateStyledDialog("Введите PIN", 360, 195);
+        using var dlg = CreateStyledDialog(Strings.EnterPinTitle, 360, 195);
         var pinBox = new TextBox
         {
             Left = 20, Top = 48, Width = 304, MaxLength = 6,
@@ -770,39 +857,38 @@ public sealed class MainForm : Form
             BorderStyle = BorderStyle.FixedSingle,
             TextAlign = HorizontalAlignment.Center
         };
-        var ok = Theme.MakeButton("Сопрячь", primary: true, minWidth: 120);
+        var ok = Theme.MakeButton(Strings.BtnPair, primary: true, minWidth: 120);
         ok.Left = 204; ok.Top = 102;
         ok.DialogResult = DialogResult.OK;
 
-        dlg.Controls.Add(new Label { Text = $"6-значный PIN с устройства {host}:", Left = 20, Top = 20, AutoSize = true, ForeColor = Theme.TextMuted });
+        dlg.Controls.Add(new Label { Text = Strings.EnterPinPrompt(host), Left = 20, Top = 20, AutoSize = true, ForeColor = Theme.TextMuted });
         dlg.Controls.Add(pinBox);
         dlg.Controls.Add(ok);
         dlg.AcceptButton = ok;
 
-        if (dlg.ShowDialog(this) != DialogResult.OK)
-            return;
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
 
         var pin = pinBox.Text.Trim();
         if (pin.Length != 6)
         {
-            MessageBox.Show(this, "PIN должен состоять из 6 цифр.", "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, Strings.PinMustBe6, "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
         try
         {
-            AppendLog($"Сопряжение с {host}:{port}...");
+            AppendLog(Strings.LogPairing(host, port));
             var peer = await _client.PairAsync(host, port, pin, CancellationToken.None);
             _discovery.MarkPeerSeen(peer.Id, peer.Name, peer.Platform, host, port);
             RefreshPeers();
             RefreshPaired();
-            AppendLog($"Успешно сопряжено: {peer.Name}");
-            MessageBox.Show(this, $"Устройство «{peer.Name}» успешно сопряжено!", "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            AppendLog(Strings.LogPaired(peer.Name));
+            MessageBox.Show(this, Strings.PairSuccess(peer.Name), "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
-            AppendLog($"Ошибка сопряжения: {ex.Message}");
-            MessageBox.Show(this, $"Ошибка сопряжения:\n{ex.Message}", "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            AppendLog(Strings.LogPairError(ex.Message));
+            MessageBox.Show(this, Strings.PairFailed(ex.Message), "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -828,11 +914,10 @@ public sealed class MainForm : Form
 
     private void RemoveSelectedPeer()
     {
-        if (_pairedList.SelectedItem is not PairedPeer peer)
-            return;
+        if (_pairedList.SelectedItem is not PairedPeer peer) return;
         _store.RemovePeer(peer.Id);
         RefreshPaired();
-        AppendLog($"Удалено устройство: {peer.Name}");
+        AppendLog(Strings.LogRemoved(peer.Name));
     }
 
     public void OpenSendDialog(string[] files)
@@ -845,7 +930,7 @@ public sealed class MainForm : Form
 
     private void PickAndSendFile()
     {
-        using var dlg = new OpenFileDialog { Multiselect = true, Title = "Выберите файл(ы) для отправки" };
+        using var dlg = new OpenFileDialog { Multiselect = true, Title = Strings.PickFilesTitle };
         if (dlg.ShowDialog(this) == DialogResult.OK)
             OpenSendDialog(dlg.FileNames);
     }
@@ -861,6 +946,8 @@ public sealed class MainForm : Form
         _store.Config.DeviceName = string.IsNullOrWhiteSpace(_nameBox.Text) ? Environment.MachineName : _nameBox.Text.Trim();
         _store.Config.DownloadDir = string.IsNullOrWhiteSpace(_dirBox.Text) ? ConfigStore.GetDefaultDownloadDir() : _dirBox.Text.Trim();
         _store.Config.RelayUrl = _relayBox.Text.Trim();
+        _store.Config.Language = _langCombo.SelectedIndex switch { 1 => "en", 2 => "ru", _ => "system" };
+        _store.Config.Theme = _themeCombo.SelectedIndex switch { 1 => "light", 2 => "dark", _ => "system" };
         _store.Save();
 
         try
@@ -868,26 +955,39 @@ public sealed class MainForm : Form
             if (_contextMenuChk.Checked) ExplorerIntegration.RegisterContextMenu();
             else ExplorerIntegration.UnregisterContextMenu();
         }
-        catch (Exception ex)
-        {
-            AppendLog($"Ошибка меню Проводника: {ex.Message}");
-        }
+        catch (Exception ex) { AppendLog($"Explorer menu error: {ex.Message}"); }
 
         try { ExplorerIntegration.SetAutostart(_autostartChk.Checked); }
-        catch (Exception ex) { AppendLog($"Ошибка автозапуска: {ex.Message}"); }
+        catch (Exception ex) { AppendLog($"Autostart error: {ex.Message}"); }
 
         _relay.Restart();
-        Text = $"QuickBeam — Передача файлов ({_store.Config.DeviceName})";
-        _subtitleLabel.Text = $"{_store.Config.DeviceName}  •  ПК ⇄ Android  •  AES-256-GCM";
+        AppendLog(Strings.LogSaved);
+        RebuildUi();
+        _settingsSavedLabel.Text = Strings.BtnSaved;
+    }
+
+    private async Task ManualRefreshAsync()
+    {
+        AppendLog(Strings.LogRefreshing);
+        await _discovery.RefreshNowAsync(_client);
+        _ = CheckForUpdatesAsync();
+        RefreshPeers();
+        RefreshPaired();
         RefreshIps();
-        _settingsSavedLabel.Text = "✓ Сохранено";
-        AppendLog("Настройки сохранены.");
+        int found = _discovery.GetPeers().Count + _relay.GetPeers().Count;
+        int paired = _store.Config.Peers.Count;
+        var msg = Strings.RefreshedMsg(found, paired);
+        AppendLog(msg);
+        MessageBox.Show(this, msg, "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void AppendLog(string msg)
     {
-        var line = $"[{DateTime.Now:HH:mm:ss}] {msg}{Environment.NewLine}";
-        _logBox.AppendText(line);
+        var line = $"[{DateTime.Now:HH:mm:ss}] {msg}";
+        _logLines.Add(line);
+        if (_logLines.Count > 300) _logLines.RemoveAt(0);
+        if (_logBox != null && !_logBox.IsDisposed)
+            _logBox.AppendText(line + Environment.NewLine);
     }
 
     private void SafeUi(Action action)
@@ -916,20 +1016,6 @@ public sealed class MainForm : Form
         _tray.Visible = false;
         _tray.Dispose();
         base.OnFormClosing(e);
-    }
-
-    private async Task ManualRefreshAsync()
-    {
-        AppendLog("Обновление списка устройств...");
-        await _discovery.RefreshNowAsync(_client);
-        RefreshPeers();
-        RefreshPaired();
-        RefreshIps();
-        int found = _discovery.GetPeers().Count + _relay.GetPeers().Count;
-        int paired = _store.Config.Peers.Count;
-        var msg = $"Список обновлён: в сети — {found}, сопряжено — {paired}";
-        AppendLog(msg);
-        MessageBox.Show(this, msg, "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void ExitApp()

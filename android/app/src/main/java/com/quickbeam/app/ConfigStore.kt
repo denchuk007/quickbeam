@@ -27,6 +27,14 @@ class ConfigStore(context: Context) {
         get() = prefs.getString("relayUrl", "")?.trim() ?: ""
         set(value) { prefs.edit().putString("relayUrl", value.trim()).apply() }
 
+    var language: String
+        get() = prefs.getString("language", "system")?.trim() ?: "system"
+        set(value) { prefs.edit().putString("language", value.trim()).apply() }
+
+    var theme: String
+        get() = prefs.getString("theme", "system")?.trim() ?: "system"
+        set(value) { prefs.edit().putString("theme", value.trim()).apply() }
+
     fun getPeers(): List<PairedPeer> = synchronized(lock) {
         val raw = prefs.getString("peers", "[]") ?: "[]"
         val arr = try { JSONArray(raw) } catch (_: Exception) { JSONArray() }

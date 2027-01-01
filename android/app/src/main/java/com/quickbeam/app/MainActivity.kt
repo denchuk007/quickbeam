@@ -3,6 +3,7 @@ package com.quickbeam.app
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -16,11 +17,13 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,30 +31,39 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
-    // Modern Dark Slate palette matching Windows app
-    private val cBg = Color.parseColor("#0F172A")
-    private val cSurface = Color.parseColor("#1E293B")
-    private val cSurfaceAlt = Color.parseColor("#141D2E")
-    private val cConsoleBg = Color.parseColor("#0B1120")
-    private val cBorder = Color.parseColor("#334155")
-    private val cPrimary = Color.parseColor("#2563EB")
-    private val cCyan = Color.parseColor("#38BDF8")
-    private val cSuccess = Color.parseColor("#34D399")
-    private val cWarning = Color.parseColor("#FBBF24")
-    private val cText = Color.parseColor("#F1F5F9")
-    private val cMuted = Color.parseColor("#94A3B8")
+    // Dynamic palette (Light / Dark / System)
+    private var isDark = true
+    private var cBg = 0
+    private var cSurface = 0
+    private var cSurfaceAlt = 0
+    private var cConsoleBg = 0
+    private var cBorder = 0
+    private var cPrimary = Color.parseColor("#2563EB")
+    private var cCyan = 0
+    private var cSuccess = 0
+    private var cWarning = 0
+    private var cDanger = 0
+    private var cDangerText = 0
+    private var cText = 0
+    private var cMuted = 0
 
+    private lateinit var store: ConfigStore
+    private lateinit var str: QbStrings
     private val bg = Executors.newSingleThreadExecutor()
+
     private lateinit var ipText: TextView
     private lateinit var relayText: TextView
     private lateinit var pinCard: LinearLayout
     private lateinit var pinText: TextView
+    private lateinit var updateBtn: Button
     private lateinit var discoveredContainer: LinearLayout
     private lateinit var pairedContainer: LinearLayout
     private var pendingShareUris: List<Uri> = emptyList()
+    private var availableUpdate: UpdateInfo? = null
 
     private val pickFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) showSendPicker(uris)
@@ -59,6 +71,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        store = ConfigStore(applicationContext)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -70,15 +83,60 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svcIntent)
         else startService(svcIntent)
 
+        applyThemeAndLang()
         buildUi()
         handleIncomingShare(intent)
 
         window.decorView.postDelayed({ hookEngine() }, 350)
+        checkForUpdates()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIncomingShare(intent)
+    }
+
+    private fun applyThemeAndLang() {
+        str = QbStrings.resolve(store.language)
+        isDark = when (store.theme.lowercase()) {
+            "dark" -> true
+            "light" -> false
+            else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        }
+
+        if (isDark) {
+            cBg = Color.parseColor("#0F172A")
+            cSurface = Color.parseColor("#1E293B")
+            cSurfaceAlt = Color.parseColor("#141D2E")
+            cConsoleBg = Color.parseColor("#0B1120")
+            cBorder = Color.parseColor("#334155")
+            cCyan = Color.parseColor("#38BDF8")
+            cSuccess = Color.parseColor("#34D399")
+            cWarning = Color.parseColor("#FBBF24")
+            cDanger = Color.parseColor("#B91C1C")
+            cDangerText = Color.parseColor("#FCA5A5")
+            cText = Color.parseColor("#F1F5F9")
+            cMuted = Color.parseColor("#94A3B8")
+        } else {
+            cBg = Color.parseColor("#F8FAFC")
+            cSurface = Color.parseColor("#FFFFFF")
+            cSurfaceAlt = Color.parseColor("#F1F5F9")
+            cConsoleBg = Color.parseColor("#F1F5F9")
+            cBorder = Color.parseColor("#CBD5E1")
+            cCyan = Color.parseColor("#0284C7")
+            cSuccess = Color.parseColor("#059669")
+            cWarning = Color.parseColor("#D97706")
+            cDanger = Color.parseColor("#DC2626")
+            cDangerText = Color.parseColor("#DC2626")
+            cText = Color.parseColor("#0F172A")
+            cMuted = Color.parseColor("#475569")
+        }
+
+        window.statusBarColor = cBg
+        window.navigationBarColor = cBg
+        val insets = WindowInsetsControllerCompat(window, window.decorView)
+        insets.isAppearanceLightStatusBars = !isDark
+        insets.isAppearanceLightNavigationBars = !isDark
     }
 
     private fun dp(value: Int): Int =
@@ -107,7 +165,7 @@ class MainActivity : AppCompatActivity() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 0, 0, dp(16))
+            setPadding(0, 0, 0, dp(14))
         }
         header.addView(ImageView(this).apply {
             setImageResource(R.mipmap.ic_launcher)
@@ -122,7 +180,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(cText)
         })
         titleCol.addView(TextView(this).apply {
-            text = "Передача файлов  •  AES-256-GCM"
+            text = str.appSubtitle
             textSize = 12f
             setTextColor(cMuted)
         })
@@ -130,25 +188,39 @@ class MainActivity : AppCompatActivity() {
 
         header.addView(makeButton("⚙", primary = false, compact = true) {
             showSettingsDialog()
-        }, LinearLayout.LayoutParams(dp(44), dp(40)).apply { marginEnd = dp(8) })
-        header.addView(makeButton("Выход", primary = false, compact = false, danger = true) {
+        }, LinearLayout.LayoutParams(dp(42), dp(40)).apply { marginEnd = dp(8) })
+        header.addView(makeButton(str.exit, primary = false, danger = true) {
             exitAppCompletely()
         }, LinearLayout.LayoutParams(WRAP_CONTENT, dp(40)))
         root.addView(header)
 
-        // --- Status Card (IP + Relay) ---
+        // --- Update Banner Button ---
+        updateBtn = makeButton(
+            availableUpdate?.let { str.updateAvailable(it.latestTag) } ?: "",
+            primary = false,
+            success = true
+        ) {
+            availableUpdate?.let {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.downloadUrl)))
+            }
+        }.apply {
+            visibility = if (availableUpdate != null) View.VISIBLE else View.GONE
+        }
+        root.addView(updateBtn, LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { bottomMargin = dp(12) })
+
+        // --- Status Card ---
         val statusCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = roundedBg(cSurfaceAlt, cBorder, 12)
             setPadding(dp(14), dp(10), dp(14), dp(10))
         }
         ipText = TextView(this).apply {
-            text = "IP: запуск..."
+            text = "IP: ..."
             textSize = 13f
             setTextColor(cText)
         }
         relayText = TextView(this).apply {
-            text = "● Relay: выключен"
+            text = str.relayOff
             textSize = 12f
             setTextColor(cMuted)
             setPadding(0, dp(3), 0, 0)
@@ -165,7 +237,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(14), dp(12), dp(14), dp(12))
         }
         pinText = TextView(this).apply {
-            text = "PIN не активен"
+            text = str.pinInactive
             textSize = 16f
             setTypeface(null, Typeface.BOLD)
             setTextColor(cMuted)
@@ -176,43 +248,43 @@ class MainActivity : AppCompatActivity() {
 
         // --- Primary Action Button ---
         root.addView(
-            makeButton("Отправить файл", primary = true) { pickFiles.launch(arrayOf("*/*")) },
+            makeButton(str.sendFile, primary = true) { pickFiles.launch(arrayOf("*/*")) },
             LinearLayout.LayoutParams(MATCH_PARENT, dp(48)).apply { bottomMargin = dp(10) }
         )
 
-        // --- Secondary Action Row ---
+        // --- Secondary Row ---
         val btnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         btnRow.addView(
-            makeButton("Показать PIN", primary = false) { showNewPin() },
+            makeButton(str.showPin, primary = false) { showNewPin() },
             LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(4) }
         )
         btnRow.addView(
-            makeButton("Сопрячь по IP", primary = false) { promptPairManual() },
-            LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(4); marginEnd = dp(4) }
+            makeButton(str.pairByIp, primary = false) { promptPairManual() },
+            LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(4) }
         )
         root.addView(btnRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(8) })
 
-        // --- Manual Refresh Button ---
+        // --- Manual Refresh ---
         root.addView(
-            makeButton("Обновить список устройств", primary = false) { manualRefresh() },
+            makeButton(str.refreshList, primary = false) { manualRefresh() },
             LinearLayout.LayoutParams(MATCH_PARENT, dp(42)).apply { bottomMargin = dp(16) }
         )
 
         // --- Discovered Peers Card ---
-        val discCard = makeSectionCard("Найдены в сети", "нажмите для сопряжения")
+        val discCard = makeSectionCard(str.cardDiscovered, str.cardDiscoveredHint)
         discoveredContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         discCard.addView(discoveredContainer)
         root.addView(discCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(14) })
 
         // --- Paired Peers Card ---
-        val pairedCard = makeSectionCard("Сопряжённые устройства", "удержание — удалить")
+        val pairedCard = makeSectionCard(str.cardPaired, str.cardPairedHint)
         pairedContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         pairedCard.addView(pairedContainer)
         root.addView(pairedCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
 
-        // --- Hint footer ---
+        // --- Footer hint ---
         root.addView(TextView(this).apply {
-            text = "Файлы сохраняются в Загрузки / QuickBeam\nРаботает между ПК ⇄ телефон и телефон ⇄ телефон"
+            text = "${str.footerHint}\nv${UpdateChecker.getCurrentVersion(this@MainActivity)}"
             textSize = 11.5f
             setTextColor(cMuted)
             gravity = Gravity.CENTER
@@ -248,42 +320,43 @@ class MainActivity : AppCompatActivity() {
             addView(hdr)
         }
 
-    private fun makeButton(label: String, primary: Boolean, compact: Boolean = false, danger: Boolean = false, onClick: () -> Unit): Button =
+    private fun makeButton(
+        label: String,
+        primary: Boolean,
+        compact: Boolean = false,
+        danger: Boolean = false,
+        success: Boolean = false,
+        onClick: () -> Unit
+    ): Button =
         Button(this).apply {
             text = label
             isAllCaps = false
             textSize = if (compact) 16f else if (danger) 12.5f else 13.5f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(if (danger) Color.parseColor("#FCA5A5") else cText)
+            setTextColor(
+                when {
+                    primary || success -> Color.WHITE
+                    danger -> cDangerText
+                    else -> cText
+                }
+            )
             background = roundedBg(
-                fill = if (primary) cPrimary else if (danger) cSurfaceAlt else cSurface,
-                stroke = if (primary) null else if (danger) Color.parseColor("#B91C1C") else cBorder,
+                fill = when {
+                    primary -> cPrimary
+                    success -> cSuccess
+                    danger -> cSurfaceAlt
+                    else -> cSurface
+                },
+                stroke = when {
+                    primary || success -> null
+                    danger -> cDanger
+                    else -> cBorder
+                },
                 radiusDp = 10
             )
             setPadding(if (compact) 0 else dp(12), 0, if (compact) 0 else dp(12), 0)
             setOnClickListener { onClick() }
         }
-
-    private fun manualRefresh() {
-        val engine = TransferService.engineInstance
-        if (engine == null) {
-            toast("Сервис ещё запускается...")
-            return
-        }
-        toast("Обновление списка...")
-        engine.refreshNow { found, paired ->
-            runOnUiThread {
-                refreshLists()
-                toast("Список обновлён: в сети — $found, сопряжено — $paired")
-            }
-        }
-    }
-
-    private fun exitAppCompletely() {
-        try { stopService(Intent(this, TransferService::class.java)) } catch (_: Exception) {}
-        finishAndRemoveTask()
-        android.os.Process.killProcess(android.os.Process.myPid())
-    }
 
     private fun makePeerRow(
         badge: String,
@@ -301,9 +374,7 @@ class MainActivity : AppCompatActivity() {
             isClickable = true
             isFocusable = true
             setOnClickListener { onClick() }
-            if (onLongClick != null) {
-                setOnLongClickListener { onLongClick(); true }
-            }
+            if (onLongClick != null) setOnLongClickListener { onLongClick(); true }
         }
 
         val pill = TextView(this).apply {
@@ -312,7 +383,7 @@ class MainActivity : AppCompatActivity() {
             setTypeface(null, Typeface.BOLD)
             setTextColor(badgeColor)
             gravity = Gravity.CENTER
-            background = roundedBg(Color.argb(40, Color.red(badgeColor), Color.green(badgeColor), Color.blue(badgeColor)), badgeColor, 6)
+            background = roundedBg(Color.argb(38, Color.red(badgeColor), Color.green(badgeColor), Color.blue(badgeColor)), badgeColor, 6)
             setPadding(dp(8), dp(3), dp(8), dp(3))
         }
         row.addView(pill, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = dp(10) })
@@ -346,12 +417,23 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(8), dp(14), dp(8), dp(14))
         }
 
+    private fun checkForUpdates() {
+        bg.execute {
+            val info = UpdateChecker.check(applicationContext) ?: return@execute
+            runOnUiThread {
+                availableUpdate = info
+                updateBtn.text = str.updateAvailable(info.latestTag)
+                updateBtn.visibility = View.VISIBLE
+            }
+        }
+    }
+
     private fun hookEngine() {
         val engine = TransferService.engineInstance ?: return
         engine.onPeersChanged = { runOnUiThread { refreshLists() } }
         engine.onPaired = {
             runOnUiThread {
-                pinText.text = "PIN не активен"
+                pinText.text = str.pinInactive
                 pinText.setTextColor(cMuted)
                 pinCard.background = roundedBg(cSurfaceAlt, cBorder, 12)
                 refreshLists()
@@ -359,46 +441,42 @@ class MainActivity : AppCompatActivity() {
         }
         engine.onLog = { msg -> runOnUiThread { toast(msg) } }
         refreshLists()
-
-        if (pendingShareUris.isNotEmpty()) {
-            showSendPicker(pendingShareUris)
-        }
+        if (pendingShareUris.isNotEmpty()) showSendPicker(pendingShareUris)
     }
 
     private fun refreshLists() {
         val engine = TransferService.engineInstance ?: return
-        val ips = engine.getLocalIps().joinToString("  •  ").ifBlank { "нет сети" }
-        ipText.text = "IP: $ips  (порт ${Protocol.TRANSFER_PORT})"
+        val ips = engine.getLocalIps().joinToString("  •  ").ifBlank { str.noNetwork }
+        ipText.text = str.ipLine(ips, Protocol.TRANSFER_PORT)
 
         when {
             engine.store.relayUrl.isBlank() -> {
-                relayText.text = "● Relay: выключен"
+                relayText.text = str.relayOff
                 relayText.setTextColor(cMuted)
             }
             engine.relayConnected -> {
-                relayText.text = "● Relay: подключён"
+                relayText.text = str.relayOn
                 relayText.setTextColor(cSuccess)
             }
             else -> {
-                relayText.text = "● Relay: переподключение..."
+                relayText.text = str.relayReconnecting
                 relayText.setTextColor(cWarning)
             }
         }
 
-        // Discovered peers
         discoveredContainer.removeAllViews()
         val disc = engine.getDiscoveredPeers()
         if (disc.isEmpty()) {
-            discoveredContainer.addView(makeEmptyHint("Поиск устройств в локальной сети..."))
+            discoveredContainer.addView(makeEmptyHint(str.emptyDiscovered))
         } else {
             disc.forEach { p ->
                 val row = makePeerRow(
                     badge = if (p.viaRelay) "RELAY" else "LAN",
                     badgeColor = if (p.viaRelay) cCyan else cSuccess,
                     title = "${p.name} (${p.platform})",
-                    subtitle = if (p.viaRelay) "Онлайн через интернет" else p.endpointLabel,
+                    subtitle = if (p.viaRelay) str.relayOnline else p.endpointLabel,
                     onClick = {
-                        if (p.viaRelay) toast("Для первичного сопряжения нужен Wi-Fi или IP:порт")
+                        if (p.viaRelay) toast(str.pairRelayHint)
                         else promptPinAndPair(p.address, p.port)
                     }
                 )
@@ -406,18 +484,17 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Paired peers
         pairedContainer.removeAllViews()
         val paired = engine.store.getPeers()
         if (paired.isEmpty()) {
-            pairedContainer.addView(makeEmptyHint("Пока нет сопряжённых устройств.\nНажмите «Показать PIN» или выберите устройство выше."))
+            pairedContainer.addView(makeEmptyHint(str.emptyPaired))
         } else {
             paired.forEach { peer ->
                 val row = makePeerRow(
                     badge = peer.platform.uppercase().ifBlank { "DEV" },
                     badgeColor = cCyan,
                     title = peer.name,
-                    subtitle = peer.lastAddress?.let { "Последний IP: $it:${peer.lastPort}" } ?: "Ожидает подключения",
+                    subtitle = peer.lastAddress?.let { str.lastIp(it, peer.lastPort) } ?: str.waitingConnection,
                     onClick = {
                         if (pendingShareUris.isNotEmpty()) {
                             sendUrisToPeer(peer, pendingShareUris)
@@ -428,13 +505,13 @@ class MainActivity : AppCompatActivity() {
                     },
                     onLongClick = {
                         AlertDialog.Builder(this)
-                            .setTitle("Удалить устройство?")
+                            .setTitle(str.removeTitle)
                             .setMessage(peer.name)
-                            .setPositiveButton("Удалить") { _, _ ->
+                            .setPositiveButton(str.remove) { _, _ ->
                                 TransferService.engineInstance?.store?.removePeer(peer.id)
                                 refreshLists()
                             }
-                            .setNegativeButton("Отмена", null)
+                            .setNegativeButton(str.cancel, null)
                             .show()
                     }
                 )
@@ -443,10 +520,32 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun manualRefresh() {
+        val engine = TransferService.engineInstance
+        if (engine == null) {
+            toast(str.serviceStarting)
+            return
+        }
+        toast(str.refreshing)
+        checkForUpdates()
+        engine.refreshNow { found, paired ->
+            runOnUiThread {
+                refreshLists()
+                toast(str.refreshed(found, paired))
+            }
+        }
+    }
+
+    private fun exitAppCompletely() {
+        try { stopService(Intent(this, TransferService::class.java)) } catch (_: Exception) {}
+        finishAndRemoveTask()
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }
+
     private fun showNewPin() {
         val engine = TransferService.engineInstance ?: return
         val pin = engine.startPairing()
-        pinText.text = "PIN: $pin  •  3 мин"
+        pinText.text = str.pinActive(pin)
         pinText.setTextColor(cCyan)
         pinCard.background = roundedBg(cConsoleBg, cCyan, 12, strokeDp = 1)
     }
@@ -471,9 +570,9 @@ class MainActivity : AppCompatActivity() {
         wrap.addView(input)
 
         AlertDialog.Builder(this)
-            .setTitle("Сопряжение по IP")
+            .setTitle(str.pairIpTitle)
             .setView(wrap)
-            .setPositiveButton("Далее") { _, _ ->
+            .setPositiveButton(str.next) { _, _ ->
                 val raw = input.text.toString().trim()
                 if (raw.isEmpty()) return@setPositiveButton
                 val parts = raw.split(":")
@@ -481,7 +580,7 @@ class MainActivity : AppCompatActivity() {
                 val port = parts.getOrNull(1)?.toIntOrNull() ?: Protocol.TRANSFER_PORT
                 promptPinAndPair(host, port)
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(str.cancel, null)
             .show()
     }
 
@@ -490,61 +589,81 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(12), dp(20), dp(4))
         }
-        val input = styledEditText("6-значный PIN", "", InputType.TYPE_CLASS_NUMBER).apply {
+        val input = styledEditText(str.pinHint, "", InputType.TYPE_CLASS_NUMBER).apply {
             gravity = Gravity.CENTER
             textSize = 18f
         }
         wrap.addView(input)
 
         AlertDialog.Builder(this)
-            .setTitle("PIN с $host")
+            .setTitle(str.pinFrom(host))
             .setView(wrap)
-            .setPositiveButton("Сопрячь") { _, _ ->
+            .setPositiveButton(str.pair) { _, _ ->
                 val pin = input.text.toString().trim()
                 if (pin.length != 6) {
-                    toast("PIN должен содержать 6 цифр")
+                    toast(str.pinMustBe6)
                     return@setPositiveButton
                 }
                 bg.execute {
                     try {
                         val peer = TransferService.engineInstance?.pairWith(host, port, pin)
                         runOnUiThread {
-                            toast("Сопряжено: ${peer?.name}")
+                            toast(str.pairedOk(peer?.name ?: host))
                             refreshLists()
                         }
                     } catch (e: Exception) {
-                        runOnUiThread { toast("Ошибка: ${e.message}") }
+                        runOnUiThread { toast(str.errorPrefix(e.message)) }
                     }
                 }
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(str.cancel, null)
             .show()
     }
 
     private fun showSettingsDialog() {
         val engine = TransferService.engineInstance ?: return
-        val nameInput = styledEditText("Имя устройства", engine.store.deviceName)
-        val relayInput = styledEditText("ws://ip:45680/ws (необязательно)", engine.store.relayUrl)
+        val nameInput = styledEditText(str.settingName, engine.store.deviceName)
+        val relayInput = styledEditText(str.settingRelayHint, engine.store.relayUrl)
+
+        val langItems = arrayOf(str.optSystem, "English", "Русский")
+        val langSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, langItems)
+            setSelection(when (store.language.lowercase()) { "en" -> 1; "ru" -> 2; else -> 0 })
+        }
+
+        val themeItems = arrayOf(str.optThemeSystem, str.optLight, str.optDark)
+        val themeSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, themeItems)
+            setSelection(when (store.theme.lowercase()) { "light" -> 1; "dark" -> 2; else -> 0 })
+        }
 
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(12), dp(20), dp(4))
-            addView(TextView(context).apply { text = "Имя устройства"; textSize = 12f; setTextColor(cMuted); setPadding(0, 0, 0, dp(4)) })
-            addView(nameInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
-            addView(TextView(context).apply { text = "Relay URL (WAN)"; textSize = 12f; setTextColor(cMuted); setPadding(0, 0, 0, dp(4)) })
-            addView(relayInput)
+            addView(TextView(context).apply { text = str.settingName; textSize = 12f; setTextColor(cMuted); setPadding(0, 0, 0, dp(4)) })
+            addView(nameInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(10) })
+            addView(TextView(context).apply { text = str.settingRelay; textSize = 12f; setTextColor(cMuted); setPadding(0, 0, 0, dp(4)) })
+            addView(relayInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(10) })
+            addView(TextView(context).apply { text = str.settingLang; textSize = 12f; setTextColor(cMuted); setPadding(0, 0, 0, dp(4)) })
+            addView(langSpinner, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(10) })
+            addView(TextView(context).apply { text = str.settingTheme; textSize = 12f; setTextColor(cMuted); setPadding(0, 0, 0, dp(4)) })
+            addView(themeSpinner)
         }
         AlertDialog.Builder(this)
-            .setTitle("Настройки")
+            .setTitle(str.settingsTitle)
             .setView(box)
-            .setPositiveButton("Сохранить") { _, _ ->
+            .setPositiveButton(str.save) { _, _ ->
                 engine.store.deviceName = nameInput.text.toString()
                 engine.store.relayUrl = relayInput.text.toString()
+                store.language = when (langSpinner.selectedItemPosition) { 1 -> "en"; 2 -> "ru"; else -> "system" }
+                store.theme = when (themeSpinner.selectedItemPosition) { 1 -> "light"; 2 -> "dark"; else -> "system" }
                 engine.restartRelay()
+                applyThemeAndLang()
+                buildUi()
                 refreshLists()
-                toast("Сохранено")
+                toast(str.saved)
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(str.cancel, null)
             .show()
     }
 
@@ -581,17 +700,17 @@ class MainActivity : AppCompatActivity() {
         val engine = TransferService.engineInstance ?: return
         val peers = engine.store.getPeers()
         if (peers.isEmpty()) {
-            toast("Сначала выполните сопряжение с другим устройством (PIN)")
+            toast(str.pairFirst)
             return
         }
         val names = peers.map { "${it.name} (${it.platform})" }.toTypedArray()
         AlertDialog.Builder(this)
-            .setTitle("Отправить ${uris.size} файл(ов) на:")
+            .setTitle(str.sendToTitle(uris.size))
             .setItems(names) { _, which ->
                 sendUrisToPeer(peers[which], uris)
                 pendingShareUris = emptyList()
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(str.cancel, null)
             .show()
     }
 
@@ -602,19 +721,19 @@ class MainActivity : AppCompatActivity() {
         val host = disc?.takeIf { !it.viaRelay }?.address ?: peer.lastAddress
         val port = disc?.takeIf { !it.viaRelay }?.port ?: peer.lastPort
 
-        toast("Отправка ${uris.size} файл(ов) → ${peer.name}...")
+        toast(str.sendingProgress(uris.size, peer.name))
         bg.execute {
             try {
                 for (uri in uris) {
                     if (useRelay) engine.sendUriViaRelay(peer, uri)
                     else if (!host.isNullOrBlank()) engine.sendUriDirect(host, port, peer, uri)
-                    else throw IllegalStateException("Устройство не найдено в сети и Relay не подключён")
+                    else throw IllegalStateException(str.offlineError)
                 }
-                runOnUiThread { toast("Готово! Отправлено ${uris.size} файл(ов).") }
+                runOnUiThread { toast(str.sentDone(uris.size)) }
             } catch (e: Exception) {
                 runOnUiThread {
                     AlertDialog.Builder(this)
-                        .setTitle("Ошибка отправки")
+                        .setTitle(str.sendErrorTitle)
                         .setMessage(e.message ?: e.javaClass.simpleName)
                         .setPositiveButton("OK", null)
                         .show()

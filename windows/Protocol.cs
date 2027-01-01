@@ -88,5 +88,7 @@ public sealed class AppConfig
     [JsonPropertyName("port")] public int Port { get; set; } = Protocol.TransferPort;
     [JsonPropertyName("downloadDir")] public string DownloadDir { get; set; } = "";
     [JsonPropertyName("relayUrl")] public string RelayUrl { get; set; } = "";
+    [JsonPropertyName("language")] public string Language { get; set; } = "system";
+    [JsonPropertyName("theme")] public string Theme { get; set; } = "system";
     [JsonPropertyName("peers")] public List<PairedPeer> Peers { get; set; } = new();
 }

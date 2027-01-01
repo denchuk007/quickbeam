@@ -1,26 +1,91 @@
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
+using Microsoft.Win32;
 
 namespace QuickBeam;
 
 public static class Theme
 {
-    // Modern Dark Slate palette matching QuickBeam brand
-    public static readonly Color Bg = Color.FromArgb(15, 23, 42);          // #0F172A
-    public static readonly Color Surface = Color.FromArgb(30, 41, 59);     // #1E293B
-    public static readonly Color SurfaceAlt = Color.FromArgb(20, 29, 46);  // #141D2E
-    public static readonly Color ConsoleBg = Color.FromArgb(11, 17, 32);   // #0B1120
-    public static readonly Color Border = Color.FromArgb(51, 65, 85);      // #334155
-    public static readonly Color Primary = Color.FromArgb(37, 99, 235);    // #2563EB
-    public static readonly Color PrimaryHover = Color.FromArgb(59, 130, 246); // #3B82F6
-    public static readonly Color Danger = Color.FromArgb(185, 28, 28);     // #B91C1C
-    public static readonly Color DangerHover = Color.FromArgb(220, 38, 38); // #DC2626
-    public static readonly Color AccentCyan = Color.FromArgb(56, 189, 248); // #38BDF8
-    public static readonly Color Success = Color.FromArgb(52, 211, 153);   // #34D399
-    public static readonly Color Warning = Color.FromArgb(251, 191, 36);   // #FBBF24
-    public static readonly Color Text = Color.FromArgb(241, 245, 249);     // #F1F5F9
-    public static readonly Color TextMuted = Color.FromArgb(148, 163, 184); // #94A3B8
-    public static readonly Color SelectBg = Color.FromArgb(30, 58, 138);   // #1E3A8A
+    public static bool IsDark { get; private set; } = true;
+
+    public static Color Bg { get; private set; } = Color.FromArgb(15, 23, 42);
+    public static Color Surface { get; private set; } = Color.FromArgb(30, 41, 59);
+    public static Color SurfaceAlt { get; private set; } = Color.FromArgb(20, 29, 46);
+    public static Color ConsoleBg { get; private set; } = Color.FromArgb(11, 17, 32);
+    public static Color Border { get; private set; } = Color.FromArgb(51, 65, 85);
+    public static Color Primary { get; private set; } = Color.FromArgb(37, 99, 235);
+    public static Color PrimaryHover { get; private set; } = Color.FromArgb(59, 130, 246);
+    public static Color ButtonHover { get; private set; } = Color.FromArgb(42, 57, 80);
+    public static Color Danger { get; private set; } = Color.FromArgb(185, 28, 28);
+    public static Color DangerHover { get; private set; } = Color.FromArgb(220, 38, 38);
+    public static Color AccentCyan { get; private set; } = Color.FromArgb(56, 189, 248);
+    public static Color Success { get; private set; } = Color.FromArgb(52, 211, 153);
+    public static Color Warning { get; private set; } = Color.FromArgb(251, 191, 36);
+    public static Color Text { get; private set; } = Color.FromArgb(241, 245, 249);
+    public static Color TextMuted { get; private set; } = Color.FromArgb(148, 163, 184);
+    public static Color SelectBg { get; private set; } = Color.FromArgb(30, 58, 138);
+
+    public static void Apply(string preference)
+    {
+        bool useDark = (preference?.Trim().ToLowerInvariant()) switch
+        {
+            "dark" => true,
+            "light" => false,
+            _ => ReadSystemIsDark()
+        };
+
+        IsDark = useDark;
+        if (useDark)
+        {
+            Bg = Color.FromArgb(15, 23, 42);           // #0F172A
+            Surface = Color.FromArgb(30, 41, 59);      // #1E293B
+            SurfaceAlt = Color.FromArgb(20, 29, 46);   // #141D2E
+            ConsoleBg = Color.FromArgb(11, 17, 32);    // #0B1120
+            Border = Color.FromArgb(51, 65, 85);       // #334155
+            Primary = Color.FromArgb(37, 99, 235);     // #2563EB
+            PrimaryHover = Color.FromArgb(59, 130, 246);
+            ButtonHover = Color.FromArgb(42, 57, 80);
+            Danger = Color.FromArgb(185, 28, 28);
+            DangerHover = Color.FromArgb(220, 38, 38);
+            AccentCyan = Color.FromArgb(56, 189, 248); // #38BDF8
+            Success = Color.FromArgb(52, 211, 153);    // #34D399
+            Warning = Color.FromArgb(251, 191, 36);    // #FBBF24
+            Text = Color.FromArgb(241, 245, 249);      // #F1F5F9
+            TextMuted = Color.FromArgb(148, 163, 184); // #94A3B8
+            SelectBg = Color.FromArgb(30, 58, 138);    // #1E3A8A
+        }
+        else
+        {
+            Bg = Color.FromArgb(248, 250, 252);        // #F8FAFC
+            Surface = Color.FromArgb(255, 255, 255);   // #FFFFFF
+            SurfaceAlt = Color.FromArgb(241, 245, 249);// #F1F5F9
+            ConsoleBg = Color.FromArgb(241, 245, 249); // #F1F5F9
+            Border = Color.FromArgb(203, 213, 225);    // #CBD5E1
+            Primary = Color.FromArgb(37, 99, 235);     // #2563EB
+            PrimaryHover = Color.FromArgb(29, 78, 216);
+            ButtonHover = Color.FromArgb(226, 232, 240);
+            Danger = Color.FromArgb(220, 38, 38);
+            DangerHover = Color.FromArgb(185, 28, 28);
+            AccentCyan = Color.FromArgb(2, 132, 199);  // #0284C7
+            Success = Color.FromArgb(5, 150, 105);     // #059669
+            Warning = Color.FromArgb(217, 119, 6);     // #D97706
+            Text = Color.FromArgb(15, 23, 42);         // #0F172A
+            TextMuted = Color.FromArgb(71, 85, 105);   // #475569
+            SelectBg = Color.FromArgb(219, 234, 254);  // #DBEAFE
+        }
+    }
+
+    private static bool ReadSystemIsDark()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            if (key?.GetValue("AppsUseLightTheme") is int val)
+                return val == 0;
+        }
+        catch { }
+        return true;
+    }
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
@@ -29,8 +94,7 @@ public static class Theme
     {
         try
         {
-            int useDark = 1;
-            // Windows 11 / 10 20H1+ (20) and older Windows 10 (19)
+            int useDark = IsDark ? 1 : 0;
             DwmSetWindowAttribute(form.Handle, 20, ref useDark, sizeof(int));
             DwmSetWindowAttribute(form.Handle, 19, ref useDark, sizeof(int));
         }
@@ -54,7 +118,6 @@ public static class Theme
             using var path = RoundedRect(new Rectangle(2, 2, size - 4, size - 4), 14);
             g.FillPath(bgBrush, path);
 
-            // Stylized lightning/beam transfer icon
             using var pen = new Pen(Color.White, 5f)
             {
                 StartCap = LineCap.Round,
@@ -70,8 +133,7 @@ public static class Theme
             g.DrawLine(pen, 27, 48, 18, 40);
         }
 
-        var hIcon = bmp.GetHicon();
-        return Icon.FromHandle(hIcon);
+        return Icon.FromHandle(bmp.GetHicon());
     }
 
     public static GraphicsPath RoundedRect(Rectangle bounds, int radius)
@@ -91,16 +153,21 @@ public static class Theme
         return path;
     }
 
-    public static RoundedButton MakeButton(string text, bool primary = false, bool danger = false, int minWidth = 0)
+    public static RoundedButton MakeButton(string text, bool primary = false, bool danger = false, bool success = false, int minWidth = 0)
     {
+        Color baseCol = primary ? Primary : success ? Success : danger ? SurfaceAlt : Surface;
+        Color hoverCol = primary ? PrimaryHover : success ? Color.FromArgb(16, 185, 129) : danger ? Danger : ButtonHover;
+        Color borderCol = primary || success ? Color.Transparent : danger ? Danger : Border;
+        Color foreCol = primary || success ? Color.White : danger ? (IsDark ? Color.FromArgb(252, 165, 165) : Danger) : Text;
+
         var btn = new RoundedButton
         {
             Text = text,
             Font = new Font("Segoe UI Semibold", 9.5f),
-            ForeColor = Text,
-            BaseColor = primary ? Primary : (danger ? SurfaceAlt : Surface),
-            HoverColor = primary ? PrimaryHover : (danger ? Danger : Color.FromArgb(42, 57, 80)),
-            BorderColor = primary ? Color.Transparent : (danger ? Danger : Border),
+            ForeColor = foreCol,
+            BaseColor = baseCol,
+            HoverColor = hoverCol,
+            BorderColor = borderCol,
             CornerRadius = 8,
             Padding = new Padding(14, 7, 14, 7),
             Cursor = Cursors.Hand,
@@ -143,7 +210,7 @@ public sealed class RoundedButton : Button
 {
     public int CornerRadius { get; set; } = 8;
     public Color BaseColor { get; set; } = Theme.Surface;
-    public Color HoverColor { get; set; } = Color.FromArgb(42, 57, 80);
+    public Color HoverColor { get; set; } = Theme.ButtonHover;
     public Color BorderColor { get; set; } = Theme.Border;
     private bool _hovered;
     private bool _pressed;
@@ -167,13 +234,12 @@ public sealed class RoundedButton : Button
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
 
-        // Paint parent background behind rounded corners
         using (var bg = new SolidBrush(Parent?.BackColor ?? Theme.Bg))
             g.FillRectangle(bg, ClientRectangle);
 
         var rect = new Rectangle(0, 0, Width - 1, Height - 1);
         using var path = Theme.RoundedRect(rect, CornerRadius);
-        Color fill = !Enabled ? Color.FromArgb(30, 41, 59)
+        Color fill = !Enabled ? Theme.SurfaceAlt
             : _pressed ? ControlPaint.Dark(HoverColor, 0.1f)
             : _hovered ? HoverColor : BaseColor;
 
@@ -186,12 +252,13 @@ public sealed class RoundedButton : Button
             g.DrawPath(pen, path);
         }
 
+        Color textColor = Enabled ? (_hovered && BorderColor == Theme.Danger ? Color.White : ForeColor) : Theme.TextMuted;
         TextRenderer.DrawText(
             g,
             Text,
             Font,
             ClientRectangle,
-            Enabled ? ForeColor : Theme.TextMuted,
+            textColor,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
     }
 }

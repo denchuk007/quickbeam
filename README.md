@@ -1,180 +1,122 @@
-<p align="center">
-  <img src="docs/images/banner.jpg" alt="QuickBeam Banner" width="100%">
-</p>
+<div align="center">
 
-<h1 align="center">QuickBeam — Передача файлов ПК ⇄ Android</h1>
+<img src="docs/images/banner.jpg" alt="QuickBeam Banner" width="100%" />
 
-<p align="center">
-  Лёгкий, быстрый и зашифрованный обмен файлами между <strong>Windows</strong> и <strong>Android</strong><br>
-  по локальной сети (Wi-Fi / LAN) и через интернет (прямой IP / VPN / собственный Relay).
-</p>
+# QuickBeam — File Transfer
 
-<p align="center">
-  <a href="https://github.com/denchuk007/quickbeam/actions/workflows/build.yml">
-    <img src="https://github.com/denchuk007/quickbeam/actions/workflows/build.yml/badge.svg" alt="Build Status">
-  </a>
-  <img src="https://img.shields.io/badge/Windows-.NET%208%20WinForms-0078D4?logo=windows&logoColor=white" alt="Windows">
-  <img src="https://img.shields.io/badge/Android-Kotlin%20API%2026+-3DDC84?logo=android&logoColor=white" alt="Android">
-  <img src="https://img.shields.io/badge/Encryption-AES--256--GCM-2ea44f" alt="AES-256-GCM">
-  <img src="https://img.shields.io/badge/License-MIT-blue" alt="License MIT">
-</p>
+**Fast, lightweight & encrypted file transfer between Windows and Android**
+*Send files over Wi-Fi / LAN, VPN, or an optional self-hosted E2EE Relay — right from File Explorer or Android Share Sheet.*
 
-<p align="center">
-  <a href="https://github.com/denchuk007/quickbeam/releases/latest"><strong>📥 Скачать последний релиз</strong></a> •
-  <a href="#возможности">Возможности</a> •
-  <a href="#скриншоты">Скриншоты</a> •
-  <a href="#как-это-работает">Архитектура</a> •
-  <a href="#безопасность">Безопасность</a> •
-  <a href="#сборка">Сборка</a>
-</p>
+**English** | [Русский](README.ru.md)
 
-## Скачать
+[![Download Windows](https://img.shields.io/badge/Download-QuickBeam--Setup.exe-2563EB?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/denchuk007/quickbeam/releases/latest/download/QuickBeam-Setup.exe)
+[![Download Android](https://img.shields.io/badge/Download-QuickBeam--android.apk-34D399?style=for-the-badge&logo=android&logoColor=white)](https://github.com/denchuk007/quickbeam/releases/latest/download/QuickBeam-android.apk)
 
-| Платформа | Файл | Описание |
+[![Build Status](https://github.com/denchuk007/quickbeam/actions/workflows/build.yml/badge.svg)](https://github.com/denchuk007/quickbeam/actions/workflows/build.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Windows](https://img.shields.io/badge/Windows-.NET%208%20WinForms-0078D4)
+![Android](https://img.shields.io/badge/Android-Kotlin%208.0%2B-34D399)
+![Encryption](https://img.shields.io/badge/Encryption-AES--256--GCM-059669)
+![Theme](https://img.shields.io/badge/Theme-Light%20%2F%20Dark%20(System)-38BDF8)
+![i18n](https://img.shields.io/badge/Language-EN%20%7C%20RU-60A5FA)
+
+</div>
+
+---
+
+## Overview
+
+**QuickBeam** is a lightweight, zero-bloat alternative for sending files directly between **PC ⇄ Android**, **Android ⇄ Android**, and **PC ⇄ PC**. No cloud uploads, no file size limits, and no Electron overhead.
+
+## Download & Install
+
+| Platform | File | Description |
 | --- | --- | --- |
-| **Windows (x64)** | [**QuickBeam-Setup.exe**](https://github.com/denchuk007/quickbeam/releases/latest/download/QuickBeam-Setup.exe) | Установщик (меню Проводника + автозапуск + удаление) |
-| **Windows (Portable)** | [**QuickBeam-win-x64.zip**](https://github.com/denchuk007/quickbeam/releases/latest/download/QuickBeam-win-x64.zip) | Портативная версия без установки |
-| **Android (8.0+)** | [**QuickBeam-android.apk**](https://github.com/denchuk007/quickbeam/releases/latest/download/QuickBeam-android.apk) | Установщик для телефона (с меню «Поделиться») |
-| **Relay (Linux x64)** | [**QuickBeam-Relay-linux-x64.tar.gz**](https://github.com/denchuk007/quickbeam/releases/latest/download/QuickBeam-Relay-linux-x64.tar.gz) | Опциональный сервер для передачи через интернет |
+| **Windows (Installer)** | [**QuickBeam-Setup.exe**](https://github.com/denchuk007/quickbeam/releases/latest/download/QuickBeam-Setup.exe) | Installer with Explorer context menu, tray autostart & uninstaller |
+| **Windows (Portable)** | [**QuickBeam-win-x64.zip**](https://github.com/denchuk007/quickbeam/releases/latest/download/QuickBeam-win-x64.zip) | Run without installation |
+| **Android (8.0+)** | [**QuickBeam-android.apk**](https://github.com/denchuk007/quickbeam/releases/latest/download/QuickBeam-android.apk) | Signed release APK with system Share Sheet integration |
+| **Relay (Linux x64)** | [**QuickBeam-Relay-linux-x64.tar.gz**](https://github.com/denchuk007/quickbeam/releases/latest/download/QuickBeam-Relay-linux-x64.tar.gz) | Optional self-hosted WebSocket relay for WAN transfers |
 
-> Все версии также доступны на странице [**Releases**](https://github.com/denchuk007/quickbeam/releases).
+> All versions are also available on the [**Releases**](https://github.com/denchuk007/quickbeam/releases) page. Apps automatically check for updates and show an **Update available** button when a newer version is released.
 
----
+## Screenshots
 
-## Возможности
+<div align="center">
 
-| Функция | Описание |
+| Windows App & Explorer Menu | Android App & Share Sheet |
+| :---: | :---: |
+| <img src="docs/images/windows-ui.jpg" width="420" alt="QuickBeam Windows UI" /> | <img src="docs/images/android-ui.jpg" width="420" alt="QuickBeam Android UI" /> |
+
+</div>
+
+<sub><i>* Illustrative UI mockups.</i></sub>
+
+## Features
+
+| Feature | Details |
 | --- | --- |
-| **Меню Проводника Windows** | Правый клик по любому файлу → **«Отправить через QuickBeam»** (без прав администратора) |
-| **Android Share Sheet** | Выберите файл в галерее/проводнике → **«Поделиться» → QuickBeam** (один или несколько файлов) |
-| **Автообнаружение в LAN** | Мгновенный поиск устройств в одной Wi-Fi / LAN сети через UDP-маяки (порт `45678`) |
-| **Работа через интернет** | Прямой ввод IP:порт (удобно с Tailscale / WireGuard) или свой лёгкий WebSocket **Relay** |
-| **End-to-End шифрование** | Сопряжение по 6-значному **PIN** + потоковое шифрование файлов **AES-256-GCM** |
-| **Минимум ресурсов** | Нативный .NET 8 WinForms (трей, ~20–30 МБ ОЗУ) и лёгкий Kotlin APK без тяжёлых фреймворков |
-| **Автосборка CI/CD** | При каждом пуше в `main` GitHub Actions собирает установщик Windows, APK и Relay |
+| **Windows Explorer Integration** | Right-click any file → **Send file via QuickBeam** (no admin rights required) |
+| **Android Share Sheet** | Share one or multiple files from any gallery or file manager → **QuickBeam** |
+| **Symmetric Transfers** | Works **PC ⇄ Android**, **Android ⇄ Android**, and **PC ⇄ PC** |
+| **LAN Auto-Discovery + Keepalive** | UDP beacons (`45678`) with MulticastLock, subnet broadcasts & TCP keepalive probe |
+| **Internet (WAN) Support** | Direct IP:port (great with Tailscale / WireGuard) or optional E2EE **Relay** server |
+| **End-to-End Encryption** | 6-digit **PIN pairing** (PBKDF2 + HMAC) and chunked **AES-256-GCM** streaming |
+| **Light & Dark Theme** | Automatically follows your system theme (`System / Light / Dark` in Settings) |
+| **English & Russian UI** | Automatically follows your system language (`System / English / Русский` in Settings) |
+| **In-App Updates** | Checks GitHub Releases and shows a one-click update button |
+| **Lightweight & Fast** | Native .NET 8 WinForms (~20–30 MB RAM) and compact Kotlin APK |
 
----
+## Quick Start
 
-## Скриншоты
+1. Install **QuickBeam-Setup.exe** on Windows and **QuickBeam-android.apk** on Android.
+2. Connect both devices to the same **Wi-Fi** network (or configure a Relay URL / VPN IP).
+3. Tap **Show PIN** on the receiving device to generate a 6-digit pairing code.
+4. Select the discovered device (or tap **Pair by IP**) on the sending device and enter the PIN.
+5. Send files right from **File Explorer** or the Android **Share Sheet**.
 
-> *Иллюстративные макеты интерфейса приложений.*
-
-### Windows — приложение в трее и меню Проводника
-<p align="center">
-  <img src="docs/images/windows-ui.jpg" alt="QuickBeam Windows UI и контекстное меню Проводника" width="92%">
-</p>
-
-### Android — основное окно и меню «Поделиться»
-<p align="center">
-  <img src="docs/images/android-ui.jpg" alt="QuickBeam Android UI и Share Sheet" width="92%">
-</p>
-
----
-
-## Как это работает
+## How It Works
 
 ```mermaid
 flowchart LR
-    PC["Windows PC\n(.NET 8 + Tray)"] -- "UDP 45678\nАвтообнаружение" --> Phone["Android\n(Kotlin + Service)"]
-    PC -- "TCP/HTTP 45679\nAES-256-GCM (прямой LAN/VPN)" --> Phone
-    PC -. "WSS (опционально)\nE2EE через интернет" .-> Relay["QuickBeam Relay\n(ваш VPS)"]
+    PC["Windows PC\n(.NET 8 + Tray)"] -- "UDP 45678\nDiscovery" --> Phone["Android\n(Kotlin + Service)"]
+    PC -- "TCP/HTTP 45679\nAES-256-GCM Direct" --> Phone
+    PC -. "WSS (optional)\nE2EE Relay" .-> Relay["QuickBeam Relay\n(Self-hosted VPS)"]
     Relay -. "WSS (E2EE)" .-> Phone
 ```
 
-- В одной сети файлы идут **напрямую** между ПК и телефоном на максимальной скорости Wi-Fi/LAN.
-- Если устройства в разных сетях, можно указать **IP через VPN** (Tailscale / WireGuard / ZeroTier) или адрес своего **Relay-сервера** — в обоих случаях трафик остаётся зашифрованным end-to-end.
+| Port | Protocol | Purpose |
+| :---: | :---: | :--- |
+| `45678` | UDP | Local network device discovery |
+| `45679` | TCP | Direct encrypted file transfer & PIN pairing |
+| `45680` | TCP | Optional self-hosted Relay server |
 
----
+## Security
 
-## Безопасность
+- **Pairing:** One-time 6-digit PIN (3-minute expiration, 5-attempt limit) → `PBKDF2-HMAC-SHA256` (`50,000` iterations) → `HMAC-SHA256` challenge-response → random 256-bit `sharedKey` sealed with `AES-256-GCM`.
+- **Transfers:** Streaming 64 KB chunks encrypted with `AES-256-GCM`, unique per-chunk nonce, and AAD (`senderId:chunkIndex`). The optional Relay server never sees plaintext file contents.
 
-1. **Первичное сопряжение (PIN):**
-   - Принимающее устройство генерирует одноразовый **6-значный PIN** (действует 3 минуты, максимум 5 попыток).
-   - Ключ выводится через **PBKDF2-HMAC-SHA256** (`50 000` итераций) со случайной солью.
-   - Выполняется **HMAC-SHA256 challenge-response**; после проверки сервер передаёт случайный 256-битный `sharedKey`, запечатанный в AES-256-GCM.
-2. **Передача файлов:**
-   - Каждый файл шифруется потоково чанками по **64 КБ** с помощью **AES-256-GCM**.
-   - Уникальный `nonce` на каждый чанк и AAD (`senderId:chunkIndex`) защищают от подмены и перестановки блоков.
-   - Relay-сервер пересылает только зашифрованные байты и **не имеет доступа** к содержимому файлов.
-
----
-
-## Установка и быстрый старт
-
-### 1. Скачать и установить
-Скачайте файлы из раздела [**Скачать**](#скачать) выше (или на странице [**Releases**](https://github.com/denchuk007/quickbeam/releases/latest)):
-- **Windows:** запустите `QuickBeam-Setup.exe` (или распакуйте `QuickBeam-win-x64.zip`);
-- **Android:** установите `QuickBeam-android.apk` (при необходимости разрешите установку из неизвестных источников).
-
-> Новые релизы создаются автоматически при пуше тега (например, `git tag v1.1.0 && git push origin v1.1.0`).
-
-### 2. Сопрячь устройства (один раз)
-1. Запустите **QuickBeam** на ПК и на Android (в одной Wi-Fi сети).
-2. На принимающем устройстве нажмите **«Показать PIN»** — появится 6-значный код.
-3. На отправляющем устройстве выберите найденный ПК/телефон (или нажмите **«Сопрячь по IP»**) и введите PIN.
-
-### 3. Отправлять файлы
-- **С ПК на телефон:** правый клик по файлу в Проводнике → **«Отправить через QuickBeam»** (или через иконку в трее).
-- **С телефона на ПК:** откройте любой файл/фото → **«Поделиться»** → **QuickBeam**.
-
----
-
-## Запуск своего Relay-сервера (опционально)
-
-Для передачи файлов через интернет без VPN разверните `QuickBeam.Relay` на любом VPS:
+## Self-Hosted Relay (Optional)
 
 ```bash
 tar -xzf QuickBeam-Relay-linux-x64.tar.gz
 ./QuickBeam.Relay --urls http://0.0.0.0:45680
 ```
 
-В настройках обоих приложений укажите:
-- `ws://ВАШ_IP:45680/ws` (или `wss://ваш-домен/ws` за Caddy / nginx с TLS).
+Set `ws://YOUR_IP:45680/ws` (or `wss://your-domain/ws` behind Caddy/nginx) in both apps' Settings.
 
----
+## Build from Source
 
-## Сборка из исходников
+- **Windows:** `dotnet publish windows/QuickBeam.Windows.csproj -c Release -r win-x64 --self-contained true -o dist/windows`
+- **Relay:** `dotnet publish relay/QuickBeam.Relay.csproj -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=true -o dist/relay`
+- **Android:** `cd android && gradle assembleRelease` (JDK 17, Android SDK 34)
 
-### Windows
-```powershell
-dotnet publish windows/QuickBeam.Windows.csproj -c Release -r win-x64 --self-contained true -o dist/windows
-```
-Установщик собирается через Inno Setup 6 (`installer/QuickBeam.iss`).
+## Tech Stack
 
-### Relay (Linux / Windows)
-```powershell
-dotnet publish relay/QuickBeam.Relay.csproj -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=true -o dist/relay
-```
+- **Windows:** C# / .NET 8 WinForms, PerMonitorV2 DPI, custom rounded Fluent-inspired UI, Inno Setup 6
+- **Android:** Kotlin, Adaptive Vector Icon, Foreground Service, OkHttp WebSocket
+- **Relay:** ASP.NET Core .NET 8 WebSocket
+- **CI/CD:** GitHub Actions (persistent PKCS12 Android signing + automatic versioned Releases)
 
-### Android
-Откройте папку `android/` в Android Studio или соберите из консоли (JDK 17 + Android SDK 34):
-```bash
-cd android
-gradle assembleDebug
-```
+## License
 
----
-
-## Структура проекта
-
-```text
-quickbeam/
-├── windows/                 # Десктопное приложение (.NET 8 WinForms, Tray, Explorer menu)
-├── android/                 # Android-приложение (Kotlin, Share Sheet, Foreground Service)
-├── relay/                   # Опциональный WebSocket-релей (.NET 8) для WAN
-├── installer/QuickBeam.iss  # Скрипт установщика Inno Setup 6
-├── docs/images/             # Баннер и скриншоты интерфейса
-└── .github/workflows/       # GitHub Actions CI/CD (Windows, Android, Relay, Releases)
-```
-
-## Сетевые порты (Firewall)
-
-| Порт | Протокол | Назначение |
-| --- | --- | --- |
-| `45678` | UDP | Автообнаружение устройств в локальной сети |
-| `45679` | TCP | Прямая зашифрованная передача файлов и сопряжение |
-| `45680` | TCP | Опциональный Relay-сервер (только на VPS) |
-
-## Лицензия
-
-[MIT](LICENSE)
+Licensed under the [MIT License](LICENSE) © 2027 [denchuk007](https://github.com/denchuk007).
