@@ -1,5 +1,5 @@
 #define MyAppName "QuickBeam"
-#define MyAppVersion "1.1.3"
+#define MyAppVersion "1.1.4"
 #define MyAppPublisher "QuickBeam"
 #define MyAppExeName "QuickBeam.exe"
 
@@ -58,7 +58,9 @@ Root: HKCU; Subkey: "Software\Classes\*\shell\QuickBeam\command"; ValueType: str
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "QuickBeam"; ValueData: """{app}\{#MyAppExeName}"" --tray"; Tasks: autostart; Flags: uninsdeletevalue
 
 [Run]
-; Clean up previous rules so reinstalling stays idempotent
+; Clean up previous rules (including Windows auto-generated Block rule named "QuickBeam")
+; because explicit Block rules always override Allow rules in Windows Defender Firewall.
+Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""QuickBeam"""; Flags: runhidden waituntilterminated; Check: IsAdminInstallMode
 Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""QuickBeam TCP 45679"""; Flags: runhidden waituntilterminated; Check: IsAdminInstallMode
 Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""QuickBeam UDP 45678"""; Flags: runhidden waituntilterminated; Check: IsAdminInstallMode
 Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""QuickBeam TCP 45679 (Public)"""; Flags: runhidden waituntilterminated; Check: IsAdminInstallMode

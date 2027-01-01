@@ -64,10 +64,8 @@ public sealed class MainForm : Form
         _appIcon = Theme.CreateAppIcon();
         Icon = _appIcon;
         AutoScaleMode = AutoScaleMode.Dpi;
-        AutoScaleDimensions = new SizeF(96F, 96F);
         Font = new Font("Segoe UI", 9.5f);
-        Width = 920;
-        Height = 680;
+        ClientSize = new Size(920, 680);
         MinimumSize = new Size(780, 560);
         StartPosition = FormStartPosition.CenterScreen;
         DoubleBuffered = true;
@@ -91,7 +89,6 @@ public sealed class MainForm : Form
         if (startInTray)
         {
             _startHidden = true;
-            ShowInTaskbar = false;
         }
     }
 
@@ -99,11 +96,17 @@ public sealed class MainForm : Form
     {
         if (_startHidden && value)
         {
-            if (!IsHandleCreated) CreateHandle();
             base.SetVisibleCore(false);
             return;
         }
         base.SetVisibleCore(value);
+    }
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        if (WindowState == FormWindowState.Normal && Width >= MinimumSize.Width && Height >= MinimumSize.Height)
+            _lastNormalSize = Size;
     }
 
     protected override void OnResizeEnd(EventArgs e)
@@ -1036,16 +1039,17 @@ public sealed class MainForm : Form
     {
         if (IsExiting || IsDisposed) return;
         _startHidden = false;
-        ShowInTaskbar = true;
+        // Do NOT toggle ShowInTaskbar here — toggling it recreates the Win32 HWND,
+        // which causes flickering/reopening and resets window bounds under PerMonitorV2 DPI.
         if (WindowState == FormWindowState.Minimized)
             WindowState = FormWindowState.Normal;
+        if (!Visible)
+            Show();
         if (Width < MinimumSize.Width || Height < MinimumSize.Height)
         {
             Size = new Size(Math.Max(_lastNormalSize.Width, 920), Math.Max(_lastNormalSize.Height, 680));
             CenterToScreen();
         }
-        Show();
-        WindowState = FormWindowState.Normal;
         BringToFront();
         Activate();
     }
@@ -1057,8 +1061,8 @@ public sealed class MainForm : Form
             e.Cancel = true;
             if (WindowState == FormWindowState.Normal && Width >= MinimumSize.Width && Height >= MinimumSize.Height)
                 _lastNormalSize = Size;
+            // Hide() automatically removes the window from the taskbar without calling RecreateHandle().
             Hide();
-            ShowInTaskbar = false;
             return;
         }
         try { _tray.Visible = false; _tray.Dispose(); } catch { }
