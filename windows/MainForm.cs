@@ -127,6 +127,7 @@ public sealed class MainForm : Form
 
     private void RebuildUi()
     {
+        var oldControls = Controls.Cast<Control>().ToList();
         SuspendLayout();
         Controls.Clear();
 
@@ -328,6 +329,17 @@ public sealed class MainForm : Form
         RefreshPaired();
         RefreshIps();
         ResumeLayout(true);
+
+        root.Bounds = ClientRectangle;
+        root.PerformLayout();
+        PerformLayout();
+        Invalidate(true);
+        Update();
+
+        foreach (var old in oldControls)
+        {
+            try { old.Dispose(); } catch { }
+        }
     }
 
     private void SwitchTab(bool showSettings)
@@ -982,8 +994,12 @@ public sealed class MainForm : Form
 
         _relay.Restart();
         AppendLog(Strings.LogSaved);
-        RebuildUi();
-        _settingsSavedLabel.Text = Strings.BtnSaved;
+        BeginInvoke(() =>
+        {
+            if (IsDisposed || IsExiting) return;
+            RebuildUi();
+            _settingsSavedLabel.Text = Strings.BtnSaved;
+        });
     }
 
     private async Task ManualRefreshAsync()

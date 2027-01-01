@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>QuickBeam</AssemblyName>
     <RootNamespace>QuickBeam</RootNamespace>
-    <Version>1.1.1</Version>
+    <Version>1.1.2</Version>
     <Authors>QuickBeam</Authors>
     <Product>QuickBeam</Product>
     <Description>Fast encrypted LAN/WAN file transfer between Windows and Android</Description>

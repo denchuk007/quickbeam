@@ -231,6 +231,7 @@ public sealed class RoundedButton : Button
 
     protected override void OnPaint(PaintEventArgs e)
     {
+        if (ClientRectangle.Width <= 1 || ClientRectangle.Height <= 1) return;
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
 
