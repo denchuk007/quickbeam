@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.QuickBeam" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/qb_bg</item>
+        <item name="android:colorBackground">@color/qb_bg</item>
+        <item name="android:statusBarColor">@color/qb_bg</item>
+        <item name="android:navigationBarColor">@color/qb_bg</item>
+        <item name="colorPrimary">@color/qb_primary</item>
+        <item name="colorAccent">@color/qb_cyan</item>
+        <item name="android:textColorPrimary">@color/qb_text</item>
+        <item name="android:textColorSecondary">@color/qb_text_muted</item>
+        <item name="alertDialogTheme">@style/Theme.QuickBeam.Dialog</item>
+    </style>
+
+    <style name="Theme.QuickBeam.Dialog" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="android:background">@color/qb_surface</item>
+        <item name="android:textColorPrimary">@color/qb_text</item>
+        <item name="android:textColorSecondary">@color/qb_text_muted</item>
+        <item name="colorAccent">@color/qb_cyan</item>
+    </style>
+</resources>
