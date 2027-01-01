@@ -1,0 +1,15 @@
+# QuickBeam
+.vs/
+.vscode/
+.idea/
+**/bin/
+**/obj/
+**/dist/
+**/build/
+**/.gradle/
+android/local.properties
+*.apk
+*.aab
+*.user
+*.suo
+*.log

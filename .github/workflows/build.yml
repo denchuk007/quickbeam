@@ -1,0 +1,125 @@
+name: Build QuickBeam (Windows, Android, Relay)
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows Installer & Portable
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish Windows app (win-x64)
+        run: |
+          dotnet publish windows/QuickBeam.Windows.csproj `
+            -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=false `
+            -o dist/windows
+
+      - name: Create portable zip
+        run: |
+          Compress-Archive -Path dist/windows/* -DestinationPath dist/QuickBeam-win-x64.zip -Force
+
+      - name: Build Inno Setup installer
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+          }
+          & $iscc installer/QuickBeam.iss
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-dist
+          path: |
+            dist/QuickBeam-Setup.exe
+            dist/QuickBeam-win-x64.zip
+
+  build-android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Copy APK
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/QuickBeam-android.apk
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-dist
+          path: dist/QuickBeam-android.apk
+
+  build-relay:
+    name: WAN Relay (Linux x64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish Relay server
+        run: |
+          dotnet publish relay/QuickBeam.Relay.csproj \
+            -c Release -r linux-x64 --self-contained true \
+            -p:PublishSingleFile=true \
+            -o dist/relay
+          tar -czf dist/QuickBeam-Relay-linux-x64.tar.gz -C dist/relay .
+
+      - name: Upload Relay artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: relay-dist
+          path: dist/QuickBeam-Relay-linux-x64.tar.gz
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ build-windows, build-android, build-relay ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/QuickBeam-Setup.exe
+            artifacts/QuickBeam-win-x64.zip
+            artifacts/QuickBeam-android.apk
+            artifacts/QuickBeam-Relay-linux-x64.tar.gz
