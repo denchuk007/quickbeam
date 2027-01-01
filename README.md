@@ -20,13 +20,24 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/denchuk007/quickbeam/releases/latest"><strong>📥 Скачать последний релиз</strong></a> •
   <a href="#возможности">Возможности</a> •
   <a href="#скриншоты">Скриншоты</a> •
   <a href="#как-это-работает">Архитектура</a> •
   <a href="#безопасность">Безопасность</a> •
-  <a href="#установка-и-быстрый-старт">Быстрый старт</a> •
   <a href="#сборка">Сборка</a>
 </p>
+
+## Скачать
+
+| Платформа | Файл | Описание |
+| --- | --- | --- |
+| **Windows (x64)** | [**QuickBeam-Setup.exe**](https://github.com/denchuk007/quickbeam/releases/latest/download/QuickBeam-Setup.exe) | Установщик (меню Проводника + автозапуск + удаление) |
+| **Windows (Portable)** | [**QuickBeam-win-x64.zip**](https://github.com/denchuk007/quickbeam/releases/latest/download/QuickBeam-win-x64.zip) | Портативная версия без установки |
+| **Android (8.0+)** | [**QuickBeam-android.apk**](https://github.com/denchuk007/quickbeam/releases/latest/download/QuickBeam-android.apk) | Установщик для телефона (с меню «Поделиться») |
+| **Relay (Linux x64)** | [**QuickBeam-Relay-linux-x64.tar.gz**](https://github.com/denchuk007/quickbeam/releases/latest/download/QuickBeam-Relay-linux-x64.tar.gz) | Опциональный сервер для передачи через интернет |
+
+> Все версии также доступны на странице [**Releases**](https://github.com/denchuk007/quickbeam/releases).
 
 ---
 
@@ -90,13 +101,12 @@ flowchart LR
 
 ## Установка и быстрый старт
 
-### 1. Скачать готовые сборки
-Откройте вкладку [**Actions**](https://github.com/denchuk007/quickbeam/actions) → последний зелёный запуск → раздел **Artifacts**:
-- **`windows-dist`** — `QuickBeam-Setup.exe` (установщик с пунктом меню Проводника и автозапуском) и `QuickBeam-win-x64.zip` (портативная версия);
-- **`android-dist`** — `QuickBeam-android.apk`;
-- **`relay-dist`** — `QuickBeam-Relay-linux-x64.tar.gz` (опциональный релей для VPS).
+### 1. Скачать и установить
+Скачайте файлы из раздела [**Скачать**](#скачать) выше (или на странице [**Releases**](https://github.com/denchuk007/quickbeam/releases/latest)):
+- **Windows:** запустите `QuickBeam-Setup.exe` (или распакуйте `QuickBeam-win-x64.zip`);
+- **Android:** установите `QuickBeam-android.apk` (при необходимости разрешите установку из неизвестных источников).
 
-> При пуше тега (например, `git tag v1.0.0 && git push origin v1.0.0`) все файлы автоматически публикуются во вкладке **Releases**.
+> Новые релизы создаются автоматически при пуше тега (например, `git tag v1.1.0 && git push origin v1.1.0`).
 
 ### 2. Сопрячь устройства (один раз)
 1. Запустите **QuickBeam** на ПК и на Android (в одной Wi-Fi сети).
