@@ -38,6 +38,95 @@ public sealed class DiscoveryService : IDisposable
         _broadcastTask = Task.Run(() => BroadcastLoopAsync(_cts.Token));
     }
 
+    public void MarkPeerSeen(string id, string name, string platform, string address, int port)
+    {
+        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(address))
+            return;
+        if (string.Equals(id, _store.Config.DeviceId, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        _peers[id] = new DiscoveredPeer
+        {
+            Id = id,
+            Name = string.IsNullOrWhiteSpace(name) ? address : name,
+            Platform = platform,
+            Address = address,
+            Port = port > 0 ? port : Protocol.TransferPort,
+            ViaRelay = false,
+            LastSeenUtc = DateTime.UtcNow
+        };
+        _store.UpdatePeerEndpoint(id, address, port);
+        PeersChanged?.Invoke();
+    }
+
+    public async Task RefreshNowAsync(TransferClient client)
+    {
+        await SendBeaconBurstAsync(CancellationToken.None);
+
+        // Also actively probe paired peers' last known IP:port so they appear immediately even if router drops UDP broadcast
+        var paired = _store.Config.Peers.ToList();
+        var tasks = paired
+            .Where(p => !string.IsNullOrWhiteSpace(p.LastAddress))
+            .Select(async p =>
+            {
+                try
+                {
+                    var info = await client.GetInfoAsync(p.LastAddress!, p.LastPort > 0 ? p.LastPort : Protocol.TransferPort, CancellationToken.None);
+                    MarkPeerSeen(info.Id, info.Name, info.Platform, p.LastAddress!, p.LastPort > 0 ? p.LastPort : Protocol.TransferPort);
+                }
+                catch { }
+            });
+        await Task.WhenAll(tasks);
+        PeersChanged?.Invoke();
+    }
+
+    public async Task SendBeaconBurstAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var udp = new UdpClient { EnableBroadcast = true };
+            var beacon = new BeaconMessage
+            {
+                App = Protocol.AppId,
+                Version = Protocol.Version,
+                Id = _store.Config.DeviceId,
+                Name = _store.Config.DeviceName,
+                Platform = "windows",
+                Port = _store.Config.Port
+            };
+            var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(beacon));
+
+            try
+            {
+                await udp.SendAsync(bytes, new IPEndPoint(IPAddress.Broadcast, Protocol.DiscoveryPort), ct);
+            }
+            catch { }
+
+            foreach (var target in GetSubnetBroadcasts())
+            {
+                try
+                {
+                    await udp.SendAsync(bytes, new IPEndPoint(target, Protocol.DiscoveryPort), ct);
+                }
+                catch { }
+            }
+
+            // Unicast to known paired peers
+            foreach (var p in _store.Config.Peers.ToList())
+            {
+                if (!string.IsNullOrWhiteSpace(p.LastAddress) && IPAddress.TryParse(p.LastAddress, out var ip))
+                {
+                    try
+                    {
+                        await udp.SendAsync(bytes, new IPEndPoint(ip, Protocol.DiscoveryPort), ct);
+                    }
+                    catch { }
+                }
+            }
+        }
+        catch { }
+    }
+
     public void Stop()
     {
         _cts?.Cancel();
@@ -95,42 +184,14 @@ public sealed class DiscoveryService : IDisposable
 
     private async Task BroadcastLoopAsync(CancellationToken ct)
     {
-        using var udp = new UdpClient { EnableBroadcast = true };
-
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                var beacon = new BeaconMessage
-                {
-                    App = Protocol.AppId,
-                    Version = Protocol.Version,
-                    Id = _store.Config.DeviceId,
-                    Name = _store.Config.DeviceName,
-                    Platform = "windows",
-                    Port = _store.Config.Port
-                };
-                var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(beacon));
-
-                // Global broadcast
-                try
-                {
-                    await udp.SendAsync(bytes, new IPEndPoint(IPAddress.Broadcast, Protocol.DiscoveryPort), ct);
-                }
-                catch { }
-
-                // Directed subnet broadcasts for multi-NIC Windows machines
-                foreach (var target in GetSubnetBroadcasts())
-                {
-                    try
-                    {
-                        await udp.SendAsync(bytes, new IPEndPoint(target, Protocol.DiscoveryPort), ct);
-                    }
-                    catch { }
-                }
+                await SendBeaconBurstAsync(ct);
 
                 // Prune stale peers
-                var cutoff = DateTime.UtcNow.AddSeconds(-15);
+                var cutoff = DateTime.UtcNow.AddSeconds(-20);
                 bool removed = false;
                 foreach (var kv in _peers)
                 {

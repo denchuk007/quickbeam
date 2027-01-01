@@ -3,6 +3,7 @@ package com.quickbeam.app
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -50,6 +51,7 @@ class NetworkEngine(private val context: Context, val store: ConfigStore) {
 
     private var serverSocket: ServerSocket? = null
     private var udpListenSocket: DatagramSocket? = null
+    private var multicastLock: WifiManager.MulticastLock? = null
     private val okHttp = OkHttpClient()
     private var relayWs: WebSocket? = null
     @Volatile var relayConnected = false
@@ -69,6 +71,13 @@ class NetworkEngine(private val context: Context, val store: ConfigStore) {
 
     fun start() {
         if (!running.compareAndSet(false, true)) return
+        try {
+            val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            multicastLock = wm?.createMulticastLock("quickbeam_udp")?.apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        } catch (_: Exception) {}
         pool.execute { runHttpServer() }
         pool.execute { runUdpListener() }
         pool.execute { runUdpBroadcaster() }
@@ -77,11 +86,111 @@ class NetworkEngine(private val context: Context, val store: ConfigStore) {
 
     fun stop() {
         if (!running.compareAndSet(true, false)) return
+        try { multicastLock?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}
+        multicastLock = null
         try { serverSocket?.close() } catch (_: Exception) {}
         try { udpListenSocket?.close() } catch (_: Exception) {}
         try { relayWs?.close(1000, "Stop") } catch (_: Exception) {}
         relayWs = null
         relayConnected = false
+    }
+
+    fun markPeerSeen(id: String, name: String, platform: String, address: String, port: Int) {
+        if (id.isBlank() || address.isBlank() || id.equals(store.deviceId, ignoreCase = true)) return
+        discovered[id] = DiscoveredPeer(
+            id = id,
+            name = name.ifBlank { address },
+            platform = platform,
+            address = address,
+            port = if (port > 0) port else Protocol.TRANSFER_PORT,
+            viaRelay = false,
+            lastSeenMs = System.currentTimeMillis()
+        )
+        store.updatePeerEndpoint(id, address, port)
+        onPeersChanged?.invoke()
+    }
+
+    fun refreshNow(onDone: (found: Int, paired: Int) -> Unit) {
+        pool.execute {
+            sendBeaconBurst()
+            val paired = store.getPeers()
+            for (p in paired) {
+                val addr = p.lastAddress ?: continue
+                val port = if (p.lastPort > 0) p.lastPort else Protocol.TRANSFER_PORT
+                try {
+                    val conn = (URL("http://$addr:$port/api/info").openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 2500
+                        readTimeout = 2500
+                    }
+                    val info = JSONObject(conn.inputStream.bufferedReader().readText())
+                    val id = info.optString("id")
+                    if (id.isNotBlank()) {
+                        markPeerSeen(
+                            id,
+                            info.optString("name", p.name),
+                            info.optString("platform", p.platform),
+                            addr,
+                            port
+                        )
+                    }
+                } catch (_: Exception) {}
+            }
+            onPeersChanged?.invoke()
+            onDone(getDiscoveredPeers().size, paired.size)
+        }
+    }
+
+    private fun getSubnetBroadcastAddresses(): List<InetAddress> {
+        val result = mutableListOf<InetAddress>()
+        try {
+            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return result
+            for (ni in interfaces) {
+                if (!ni.isUp || ni.isLoopback) continue
+                for (ia in ni.interfaceAddresses) {
+                    val addr = ia.address
+                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
+                        ia.broadcast?.let { result.add(it) }
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        return result
+    }
+
+    private fun sendBeaconBurst() {
+        try {
+            DatagramSocket().use { socket ->
+                socket.broadcast = true
+                val beacon = JSONObject().apply {
+                    put("app", Protocol.APP_ID)
+                    put("v", Protocol.VERSION)
+                    put("id", store.deviceId)
+                    put("name", store.deviceName)
+                    put("platform", "android")
+                    put("port", Protocol.TRANSFER_PORT)
+                }.toString().toByteArray(StandardCharsets.UTF_8)
+
+                // Global broadcast
+                try {
+                    socket.send(DatagramPacket(beacon, beacon.size, InetAddress.getByName("255.255.255.255"), Protocol.DISCOVERY_PORT))
+                } catch (_: Exception) {}
+
+                // Directed subnet broadcasts (e.g. 192.168.1.255) — much more reliable on Wi-Fi routers
+                for (bcast in getSubnetBroadcastAddresses()) {
+                    try {
+                        socket.send(DatagramPacket(beacon, beacon.size, bcast, Protocol.DISCOVERY_PORT))
+                    } catch (_: Exception) {}
+                }
+
+                // Direct unicast to known paired peers
+                for (p in store.getPeers()) {
+                    val addr = p.lastAddress ?: continue
+                    try {
+                        socket.send(DatagramPacket(beacon, beacon.size, InetAddress.getByName(addr), Protocol.DISCOVERY_PORT))
+                    } catch (_: Exception) {}
+                }
+            }
+        } catch (_: Exception) {}
     }
 
     fun startPairing(durationMs: Long = 3 * 60 * 1000L): String {
@@ -285,36 +394,21 @@ class NetworkEngine(private val context: Context, val store: ConfigStore) {
 
     private fun runUdpBroadcaster() {
         try {
-            DatagramSocket().use { socket ->
-                socket.broadcast = true
-                while (running.get()) {
-                    try {
-                        val beacon = JSONObject().apply {
-                            put("app", Protocol.APP_ID)
-                            put("v", Protocol.VERSION)
-                            put("id", store.deviceId)
-                            put("name", store.deviceName)
-                            put("platform", "android")
-                            put("port", Protocol.TRANSFER_PORT)
-                        }.toString().toByteArray(StandardCharsets.UTF_8)
+            while (running.get()) {
+                sendBeaconBurst()
 
-                        val global = InetAddress.getByName("255.255.255.255")
-                        socket.send(DatagramPacket(beacon, beacon.size, global, Protocol.DISCOVERY_PORT))
-                    } catch (_: Exception) {}
-
-                    // Prune stale
-                    val cutoff = System.currentTimeMillis() - 15_000L
-                    var removed = false
-                    for ((k, v) in discovered) {
-                        if (v.lastSeenMs < cutoff) {
-                            discovered.remove(k)
-                            removed = true
-                        }
+                // Prune stale
+                val cutoff = System.currentTimeMillis() - 20_000L
+                var removed = false
+                for ((k, v) in discovered) {
+                    if (v.lastSeenMs < cutoff) {
+                        discovered.remove(k)
+                        removed = true
                     }
-                    if (removed) onPeersChanged?.invoke()
-
-                    Thread.sleep(3000)
                 }
+                if (removed) onPeersChanged?.invoke()
+
+                Thread.sleep(3000)
             }
         } catch (_: Exception) {}
     }
@@ -469,6 +563,9 @@ class NetworkEngine(private val context: Context, val store: ConfigStore) {
             lastPort = Protocol.TRANSFER_PORT
         )
         store.upsertPeer(peer)
+        if (remoteIp.isNotBlank()) {
+            markPeerSeen(reqId, reqName, reqPlatform, remoteIp, Protocol.TRANSFER_PORT)
+        }
         synchronized(pairLock) { activePin = null; activeNonce = null }
         log("Сопряжено устройство: $reqName")
         onPaired?.invoke(peer)
@@ -538,6 +635,7 @@ class NetworkEngine(private val context: Context, val store: ConfigStore) {
             lastPort = port
         )
         store.upsertPeer(peer)
+        markPeerSeen(respId, peer.name, peer.platform, host, port)
         onPaired?.invoke(peer)
         return peer
     }

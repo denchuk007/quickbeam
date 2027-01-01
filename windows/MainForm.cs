@@ -17,6 +17,7 @@ public sealed class MainForm : Form
     private readonly Panel _settingsPage = new() { Dock = DockStyle.Fill, BackColor = Theme.Bg, Visible = false };
     private readonly RoundedButton _tabDevicesBtn;
     private readonly RoundedButton _tabSettingsBtn;
+    private readonly RoundedButton _exitBtn;
 
     private readonly ListBox _discoveredList = new()
     {
@@ -26,7 +27,7 @@ public sealed class MainForm : Form
         ForeColor = Theme.Text,
         BorderStyle = BorderStyle.None,
         DrawMode = DrawMode.OwnerDrawFixed,
-        ItemHeight = 40,
+        ItemHeight = 58,
         IntegralHeight = false
     };
 
@@ -38,7 +39,7 @@ public sealed class MainForm : Form
         ForeColor = Theme.Text,
         BorderStyle = BorderStyle.None,
         DrawMode = DrawMode.OwnerDrawFixed,
-        ItemHeight = 40,
+        ItemHeight = 58,
         IntegralHeight = false
     };
 
@@ -180,6 +181,7 @@ public sealed class MainForm : Form
 
         _tabDevicesBtn = Theme.MakeButton("Устройства", primary: true, minWidth: 120);
         _tabSettingsBtn = Theme.MakeButton("Настройки", primary: false, minWidth: 115);
+        _exitBtn = Theme.MakeButton("Выход", danger: true, minWidth: 88);
 
         // Tray icon
         var trayMenu = new ContextMenuStrip();
@@ -281,9 +283,12 @@ public sealed class MainForm : Form
         };
         _tabDevicesBtn.Margin = new Padding(0, 0, 8, 0);
         _tabDevicesBtn.Click += (_, _) => SwitchTab(true);
+        _tabSettingsBtn.Margin = new Padding(0, 0, 8, 0);
         _tabSettingsBtn.Click += (_, _) => SwitchTab(false);
+        _exitBtn.Click += (_, _) => ExitApp();
         navPanel.Controls.Add(_tabDevicesBtn);
         navPanel.Controls.Add(_tabSettingsBtn);
+        navPanel.Controls.Add(_exitBtn);
         header.Controls.Add(navPanel, 2, 0);
 
         root.Controls.Add(header, 0, 0);
@@ -354,14 +359,18 @@ public sealed class MainForm : Form
         connectBtn.Click += async (_, _) => await PairManuallyAsync();
 
         var openDirBtn = Theme.MakeButton("Папка загрузок");
-        openDirBtn.Margin = new Padding(0, 0, 12, 6);
+        openDirBtn.Margin = new Padding(0, 0, 8, 6);
         openDirBtn.Click += (_, _) => OpenDownloads();
+
+        var refreshBtn = Theme.MakeButton("Обновить");
+        refreshBtn.Margin = new Padding(0, 0, 12, 6);
+        refreshBtn.Click += async (_, _) => await ManualRefreshAsync();
 
         _pinCard.Controls.Add(_pinLabel);
         _pinLabel.Dock = DockStyle.Fill;
         _pinCard.Margin = new Padding(0, 0, 0, 6);
 
-        actions.Controls.AddRange(new Control[] { sendBtn, pairBtn, connectBtn, openDirBtn, _pinCard });
+        actions.Controls.AddRange(new Control[] { sendBtn, pairBtn, connectBtn, openDirBtn, refreshBtn, _pinCard });
         layout.Controls.Add(actions, 0, 0);
         layout.SetColumnSpan(actions, 2);
 
@@ -589,32 +598,36 @@ public sealed class MainForm : Form
             g.FillPath(sel, path);
         }
 
-        // Badge pill
-        var badgeRect = new Rectangle(inner.X + 8, inner.Y + (inner.Height - 20) / 2, 58, 20);
-        using (var bPath = Theme.RoundedRect(badgeRect, 5))
+        // Badge pill — dynamically sized to fit full text at any DPI
+        using var badgeFont = new Font("Segoe UI Semibold", 7.5f);
+        var badgeSize = TextRenderer.MeasureText(badge, badgeFont);
+        int badgeW = Math.Max(56, badgeSize.Width + 16);
+        int badgeH = Math.Max(22, badgeSize.Height + 6);
+        var badgeRect = new Rectangle(inner.X + 10, inner.Y + (inner.Height - badgeH) / 2, badgeW, badgeH);
+        using (var bPath = Theme.RoundedRect(badgeRect, 6))
         using (var bFill = new SolidBrush(Color.FromArgb(45, badgeColor)))
         using (var bBorder = new Pen(badgeColor, 1f))
         {
             g.FillPath(bFill, bPath);
             g.DrawPath(bBorder, bPath);
         }
-        using (var badgeFont = new Font("Segoe UI Semibold", 7.5f))
-        {
-            TextRenderer.DrawText(g, badge, badgeFont, badgeRect, badgeColor,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
-        }
+        TextRenderer.DrawText(g, badge, badgeFont, badgeRect, badgeColor,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
 
-        var textX = badgeRect.Right + 10;
-        var titleRect = new Rectangle(textX, inner.Y + 2, inner.Right - textX - 6, 18);
-        var subRect = new Rectangle(textX, inner.Y + 19, inner.Right - textX - 6, 15);
-        using (var titleFont = new Font("Segoe UI Semibold", 9.5f))
-        using (var subFont = new Font("Segoe UI", 8f))
-        {
-            TextRenderer.DrawText(g, title, titleFont, titleRect, Theme.Text,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            TextRenderer.DrawText(g, subtitle, subFont, subRect, Theme.TextMuted,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-        }
+        var textX = badgeRect.Right + 12;
+        using var titleFont = new Font("Segoe UI Semibold", 9.5f);
+        using var subFont = new Font("Segoe UI", 8.2f);
+        int titleH = TextRenderer.MeasureText("Ay", titleFont).Height + 2;
+        int subH = TextRenderer.MeasureText("Ay", subFont).Height + 2;
+        int totalTextH = titleH + subH;
+        int startY = inner.Y + Math.Max(2, (inner.Height - totalTextH) / 2);
+
+        var titleRect = new Rectangle(textX, startY, inner.Right - textX - 8, titleH);
+        var subRect = new Rectangle(textX, startY + titleH, inner.Right - textX - 8, subH);
+        TextRenderer.DrawText(g, title, titleFont, titleRect, Theme.Text,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
+        TextRenderer.DrawText(g, subtitle, subFont, subRect, Theme.TextMuted,
+            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
     }
 
     private void HookEvents()
@@ -631,6 +644,9 @@ public sealed class MainForm : Form
             _pinLabel.ForeColor = Theme.TextMuted;
             _pinCard.BorderColor = Theme.Border;
             _pinCard.Invalidate();
+            if (!string.IsNullOrWhiteSpace(peer.LastAddress))
+                _discovery.MarkPeerSeen(peer.Id, peer.Name, peer.Platform, peer.LastAddress, peer.LastPort);
+            RefreshPeers();
             RefreshPaired();
             _tray.ShowBalloonTip(3000, "QuickBeam", $"Сопряжено устройство: {peer.Name}", ToolTipIcon.Info);
         });
@@ -777,6 +793,8 @@ public sealed class MainForm : Form
         {
             AppendLog($"Сопряжение с {host}:{port}...");
             var peer = await _client.PairAsync(host, port, pin, CancellationToken.None);
+            _discovery.MarkPeerSeen(peer.Id, peer.Name, peer.Platform, host, port);
+            RefreshPeers();
             RefreshPaired();
             AppendLog($"Успешно сопряжено: {peer.Name}");
             MessageBox.Show(this, $"Устройство «{peer.Name}» успешно сопряжено!", "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -900,9 +918,25 @@ public sealed class MainForm : Form
         base.OnFormClosing(e);
     }
 
+    private async Task ManualRefreshAsync()
+    {
+        AppendLog("Обновление списка устройств...");
+        await _discovery.RefreshNowAsync(_client);
+        RefreshPeers();
+        RefreshPaired();
+        RefreshIps();
+        int found = _discovery.GetPeers().Count + _relay.GetPeers().Count;
+        int paired = _store.Config.Peers.Count;
+        var msg = $"Список обновлён: в сети — {found}, сопряжено — {paired}";
+        AppendLog(msg);
+        MessageBox.Show(this, msg, "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Information);
+    }
+
     private void ExitApp()
     {
         _allowClose = true;
+        _tray.Visible = false;
+        _tray.Dispose();
         Close();
         Application.Exit();
     }

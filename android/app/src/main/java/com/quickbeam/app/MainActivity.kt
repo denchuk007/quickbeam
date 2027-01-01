@@ -130,7 +130,10 @@ class MainActivity : AppCompatActivity() {
 
         header.addView(makeButton("⚙", primary = false, compact = true) {
             showSettingsDialog()
-        }, LinearLayout.LayoutParams(dp(44), dp(40)))
+        }, LinearLayout.LayoutParams(dp(44), dp(40)).apply { marginEnd = dp(8) })
+        header.addView(makeButton("Выход", primary = false, compact = false, danger = true) {
+            exitAppCompletely()
+        }, LinearLayout.LayoutParams(WRAP_CONTENT, dp(40)))
         root.addView(header)
 
         // --- Status Card (IP + Relay) ---
@@ -181,13 +184,19 @@ class MainActivity : AppCompatActivity() {
         val btnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         btnRow.addView(
             makeButton("Показать PIN", primary = false) { showNewPin() },
-            LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(6) }
+            LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(4) }
         )
         btnRow.addView(
             makeButton("Сопрячь по IP", primary = false) { promptPairManual() },
-            LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(6) }
+            LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(4); marginEnd = dp(4) }
         )
-        root.addView(btnRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(18) })
+        root.addView(btnRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(8) })
+
+        // --- Manual Refresh Button ---
+        root.addView(
+            makeButton("Обновить список устройств", primary = false) { manualRefresh() },
+            LinearLayout.LayoutParams(MATCH_PARENT, dp(42)).apply { bottomMargin = dp(16) }
+        )
 
         // --- Discovered Peers Card ---
         val discCard = makeSectionCard("Найдены в сети", "нажмите для сопряжения")
@@ -239,21 +248,42 @@ class MainActivity : AppCompatActivity() {
             addView(hdr)
         }
 
-    private fun makeButton(label: String, primary: Boolean, compact: Boolean = false, onClick: () -> Unit): Button =
+    private fun makeButton(label: String, primary: Boolean, compact: Boolean = false, danger: Boolean = false, onClick: () -> Unit): Button =
         Button(this).apply {
             text = label
             isAllCaps = false
-            textSize = if (compact) 16f else 14f
+            textSize = if (compact) 16f else if (danger) 12.5f else 13.5f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(cText)
+            setTextColor(if (danger) Color.parseColor("#FCA5A5") else cText)
             background = roundedBg(
-                fill = if (primary) cPrimary else cSurface,
-                stroke = if (primary) null else cBorder,
+                fill = if (primary) cPrimary else if (danger) cSurfaceAlt else cSurface,
+                stroke = if (primary) null else if (danger) Color.parseColor("#B91C1C") else cBorder,
                 radiusDp = 10
             )
             setPadding(if (compact) 0 else dp(12), 0, if (compact) 0 else dp(12), 0)
             setOnClickListener { onClick() }
         }
+
+    private fun manualRefresh() {
+        val engine = TransferService.engineInstance
+        if (engine == null) {
+            toast("Сервис ещё запускается...")
+            return
+        }
+        toast("Обновление списка...")
+        engine.refreshNow { found, paired ->
+            runOnUiThread {
+                refreshLists()
+                toast("Список обновлён: в сети — $found, сопряжено — $paired")
+            }
+        }
+    }
+
+    private fun exitAppCompletely() {
+        try { stopService(Intent(this, TransferService::class.java)) } catch (_: Exception) {}
+        finishAndRemoveTask()
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }
 
     private fun makePeerRow(
         badge: String,
