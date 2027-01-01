@@ -612,7 +612,13 @@ class MainActivity : AppCompatActivity() {
                 }
                 runOnUiThread { toast("Готово! Отправлено ${uris.size} файл(ов).") }
             } catch (e: Exception) {
-                runOnUiThread { toast("Ошибка отправки: ${e.message}") }
+                runOnUiThread {
+                    AlertDialog.Builder(this)
+                        .setTitle("Ошибка отправки")
+                        .setMessage(e.message ?: e.javaClass.simpleName)
+                        .setPositiveButton("OK", null)
+                        .show()
+                }
             }
         }
     }

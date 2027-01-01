@@ -11,6 +11,7 @@ public sealed class DiscoveryService : IDisposable
 {
     private readonly ConfigStore _store;
     private readonly ConcurrentDictionary<string, DiscoveredPeer> _peers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly TransferClient _probeClient;
     private CancellationTokenSource? _cts;
     private Task? _listenTask;
     private Task? _broadcastTask;
@@ -20,11 +21,12 @@ public sealed class DiscoveryService : IDisposable
     public DiscoveryService(ConfigStore store)
     {
         _store = store;
+        _probeClient = new TransferClient(store);
     }
 
     public IReadOnlyList<DiscoveredPeer> GetPeers()
     {
-        var cutoff = DateTime.UtcNow.AddSeconds(-15);
+        var cutoff = DateTime.UtcNow.AddSeconds(-30);
         return _peers.Values
             .Where(p => p.LastSeenUtc >= cutoff)
             .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
@@ -45,6 +47,11 @@ public sealed class DiscoveryService : IDisposable
         if (string.Equals(id, _store.Config.DeviceId, StringComparison.OrdinalIgnoreCase))
             return;
 
+        bool changed = !_peers.TryGetValue(id, out var existing) ||
+                       !string.Equals(existing.Address, address, StringComparison.OrdinalIgnoreCase) ||
+                       existing.Port != (port > 0 ? port : Protocol.TransferPort) ||
+                       !string.Equals(existing.Name, string.IsNullOrWhiteSpace(name) ? address : name, StringComparison.Ordinal);
+
         _peers[id] = new DiscoveredPeer
         {
             Id = id,
@@ -56,7 +63,8 @@ public sealed class DiscoveryService : IDisposable
             LastSeenUtc = DateTime.UtcNow
         };
         _store.UpdatePeerEndpoint(id, address, port);
-        PeersChanged?.Invoke();
+        if (changed)
+            PeersChanged?.Invoke();
     }
 
     public async Task RefreshNowAsync(TransferClient client)
@@ -190,8 +198,25 @@ public sealed class DiscoveryService : IDisposable
             {
                 await SendBeaconBurstAsync(ct);
 
+                // Keep paired peers online via lightweight TCP /api/info probe
+                // (prevents disappearing when Wi-Fi routers or firewalls drop UDP broadcasts)
+                var paired = _store.Config.Peers.Where(p => !string.IsNullOrWhiteSpace(p.LastAddress)).ToList();
+                var probeTasks = paired.Select(async p =>
+                {
+                    try
+                    {
+                        var info = await _probeClient.GetInfoAsync(
+                            p.LastAddress!,
+                            p.LastPort > 0 ? p.LastPort : Protocol.TransferPort,
+                            ct);
+                        MarkPeerSeen(info.Id, info.Name, info.Platform, p.LastAddress!, p.LastPort > 0 ? p.LastPort : Protocol.TransferPort);
+                    }
+                    catch { }
+                });
+                await Task.WhenAll(probeTasks);
+
                 // Prune stale peers
-                var cutoff = DateTime.UtcNow.AddSeconds(-20);
+                var cutoff = DateTime.UtcNow.AddSeconds(-30);
                 bool removed = false;
                 foreach (var kv in _peers)
                 {
@@ -209,7 +234,7 @@ public sealed class DiscoveryService : IDisposable
             }
             catch { }
 
-            try { await Task.Delay(3000, ct); } catch { break; }
+            try { await Task.Delay(5000, ct); } catch { break; }
         }
     }
 

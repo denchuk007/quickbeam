@@ -645,28 +645,24 @@ class NetworkEngine(private val context: Context, val store: ConfigStore) {
         val key = Base64.decode(peer.keyBase64, Base64.DEFAULT)
         val baseNonce = Crypto.randomBytes(Protocol.NONCE_SIZE)
 
-        val chunkCount = if (fileSize > 0) (fileSize + Protocol.CHUNK_SIZE - 1) / Protocol.CHUNK_SIZE else -1L
-        val encryptedLen = if (chunkCount >= 0) fileSize + chunkCount * (4 + Protocol.TAG_SIZE) + 4 else -1L
-
         Socket().use { socket ->
-            socket.connect(InetSocketAddress(host, port), 6000)
-            socket.soTimeout = 60_000
+            socket.connect(InetSocketAddress(host, port), 8000)
+            socket.soTimeout = 120_000
             val out = socket.getOutputStream()
 
-            val headerBuilder = StringBuilder()
+            // Stream is self-framed with [uint32 chunkLen][ciphertext][tag] ... [uint32 0],
+            // so omit Content-Length to avoid mismatches with content:// providers that report 0 or estimated size.
+            val header = StringBuilder()
                 .append("POST /api/send HTTP/1.1\r\n")
                 .append("Host: $host:$port\r\n")
                 .append("Content-Type: application/octet-stream\r\n")
-            if (encryptedLen >= 0) {
-                headerBuilder.append("Content-Length: $encryptedLen\r\n")
-            }
-            headerBuilder
                 .append("X-QB-Sender-Id: ${store.deviceId}\r\n")
                 .append("X-QB-File-Name: ${enc(fileName)}\r\n")
                 .append("X-QB-File-Size: $fileSize\r\n")
                 .append("X-QB-Nonce: ${Base64.encodeToString(baseNonce, Base64.NO_WRAP)}\r\n")
                 .append("Connection: close\r\n\r\n")
-            out.write(headerBuilder.toString().toByteArray(StandardCharsets.US_ASCII))
+                .toString()
+            out.write(header.toByteArray(StandardCharsets.US_ASCII))
 
             context.contentResolver.openInputStream(uri)?.use { input ->
                 Crypto.encryptStream(input, out, key, baseNonce, store.deviceId) { sent ->
@@ -674,9 +670,11 @@ class NetworkEngine(private val context: Context, val store: ConfigStore) {
                 }
             } ?: throw IllegalStateException("Не удалось открыть файл")
 
-            val statusLine = socket.getInputStream().bufferedReader().readLine() ?: ""
+            val reader = socket.getInputStream().bufferedReader()
+            val statusLine = reader.readLine() ?: ""
             if (!statusLine.contains(" 200 ")) {
-                throw IllegalStateException("Ошибка приёма: $statusLine")
+                val body = try { reader.readText().take(300) } catch (_: Exception) { "" }
+                throw IllegalStateException("Ошибка приёма: $statusLine $body".trim())
             }
         }
         store.updatePeerEndpoint(peer.id, host, port)
@@ -751,8 +749,8 @@ class NetworkEngine(private val context: Context, val store: ConfigStore) {
             if (c.moveToFirst()) {
                 val nameIdx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 val sizeIdx = c.getColumnIndex(OpenableColumns.SIZE)
-                if (nameIdx >= 0) name = c.getString(nameIdx) ?: name
-                if (sizeIdx >= 0) size = c.getLong(sizeIdx)
+                if (nameIdx >= 0 && !c.isNull(nameIdx)) name = c.getString(nameIdx) ?: name
+                if (sizeIdx >= 0 && !c.isNull(sizeIdx)) size = c.getLong(sizeIdx)
             }
         }
         return sanitizeFileName(name) to size
