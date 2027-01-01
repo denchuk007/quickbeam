@@ -18,6 +18,9 @@ public sealed class MainForm : Form
     private string? _activePin;
     private bool _showingSettings;
     private bool _allowClose;
+    private bool _startHidden;
+    private Size _lastNormalSize = new(920, 680);
+    public bool IsExiting { get; private set; }
 
     private Panel _devicesPage = null!;
     private Panel _settingsPage = null!;
@@ -87,10 +90,27 @@ public sealed class MainForm : Form
 
         if (startInTray)
         {
-            WindowState = FormWindowState.Minimized;
+            _startHidden = true;
             ShowInTaskbar = false;
-            Load += (_, _) => Hide();
         }
+    }
+
+    protected override void SetVisibleCore(bool value)
+    {
+        if (_startHidden && value)
+        {
+            if (!IsHandleCreated) CreateHandle();
+            base.SetVisibleCore(false);
+            return;
+        }
+        base.SetVisibleCore(value);
+    }
+
+    protected override void OnResizeEnd(EventArgs e)
+    {
+        base.OnResizeEnd(e);
+        if (WindowState == FormWindowState.Normal && Width >= MinimumSize.Width && Height >= MinimumSize.Height)
+            _lastNormalSize = Size;
     }
 
     private void BuildTrayMenu()
@@ -998,32 +1018,47 @@ public sealed class MainForm : Form
 
     public void ShowFromTray()
     {
-        Show();
+        if (IsExiting || IsDisposed) return;
+        _startHidden = false;
         ShowInTaskbar = true;
+        if (WindowState == FormWindowState.Minimized)
+            WindowState = FormWindowState.Normal;
+        if (Width < MinimumSize.Width || Height < MinimumSize.Height)
+        {
+            Size = new Size(Math.Max(_lastNormalSize.Width, 920), Math.Max(_lastNormalSize.Height, 680));
+            CenterToScreen();
+        }
+        Show();
         WindowState = FormWindowState.Normal;
+        BringToFront();
         Activate();
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (!_allowClose && e.CloseReason == CloseReason.UserClosing)
+        if (!_allowClose && !IsExiting && e.CloseReason == CloseReason.UserClosing)
         {
             e.Cancel = true;
+            if (WindowState == FormWindowState.Normal && Width >= MinimumSize.Width && Height >= MinimumSize.Height)
+                _lastNormalSize = Size;
             Hide();
             ShowInTaskbar = false;
             return;
         }
-        _tray.Visible = false;
-        _tray.Dispose();
+        try { _tray.Visible = false; _tray.Dispose(); } catch { }
         base.OnFormClosing(e);
     }
 
     private void ExitApp()
     {
+        if (IsExiting) return;
+        IsExiting = true;
         _allowClose = true;
-        _tray.Visible = false;
-        _tray.Dispose();
-        Close();
-        Application.Exit();
+        try { _tray.Visible = false; _tray.Dispose(); } catch { }
+        try { Hide(); } catch { }
+        try { _relay.Stop(); } catch { }
+        try { _discovery.Stop(); } catch { }
+        try { _server.Stop(); } catch { }
+        Environment.Exit(0);
     }
 }

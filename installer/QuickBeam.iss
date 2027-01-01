@@ -1,5 +1,5 @@
 #define MyAppName "QuickBeam"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.1.1"
 #define MyAppPublisher "QuickBeam"
 #define MyAppExeName "QuickBeam.exe"
 
@@ -44,4 +44,6 @@ Root: HKCU; Subkey: "Software\Classes\*\shell\QuickBeam\command"; ValueType: str
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "QuickBeam"; ValueData: """{app}\{#MyAppExeName}"" --tray"; Tasks: autostart; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "Запустить QuickBeam"; Flags: nowait postinstall skipifsilent
+Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""QuickBeam TCP 45679"" dir=in action=allow protocol=TCP localport=45679 profile=private,public"; Flags: runhidden waituntilterminated; Check: IsAdminInstallMode
+Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""QuickBeam UDP 45678"" dir=in action=allow protocol=UDP localport=45678 profile=private,public"; Flags: runhidden waituntilterminated; Check: IsAdminInstallMode
+Filename: "{app}\{#MyAppExeName}"; Description: "Launch QuickBeam"; Flags: nowait postinstall skipifsilent

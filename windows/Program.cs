@@ -119,8 +119,10 @@ internal static class Program
                 var lines = content.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
                 if (lines.Length == 0) continue;
 
+                if (form.IsExiting || form.IsDisposed || !form.IsHandleCreated) break;
                 form.BeginInvoke(() =>
                 {
+                    if (form.IsExiting || form.IsDisposed) return;
                     if (lines.Length == 1 && lines[0] == "__SHOW__")
                         form.ShowFromTray();
                     else
