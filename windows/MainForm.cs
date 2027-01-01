@@ -166,7 +166,7 @@ public sealed class MainForm : Form
 
         _appIcon = Theme.CreateAppIcon();
         Icon = _appIcon;
-        Text = $"QuickBeam — {_store.Config.DeviceName}";
+        Text = $"QuickBeam — Передача файлов ({_store.Config.DeviceName})";
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96F, 96F);
         Font = new Font("Segoe UI", 9.5f);
@@ -192,7 +192,7 @@ public sealed class MainForm : Form
         _tray = new NotifyIcon
         {
             Icon = _appIcon,
-            Text = "QuickBeam",
+            Text = "QuickBeam — Передача файлов",
             ContextMenuStrip = trayMenu,
             Visible = true
         };
@@ -261,13 +261,13 @@ public sealed class MainForm : Form
         };
         titleStack.Controls.Add(new Label
         {
-            Text = "QuickBeam",
+            Text = "QuickBeam — Передача файлов",
             AutoSize = true,
             Font = new Font("Segoe UI Semibold", 14.5f),
             ForeColor = Theme.Text,
             Margin = new Padding(0, -2, 0, 0)
         });
-        _subtitleLabel.Text = $"{_store.Config.DeviceName}  •  AES-256-GCM";
+        _subtitleLabel.Text = $"{_store.Config.DeviceName}  •  ПК ⇄ Android  •  AES-256-GCM";
         titleStack.Controls.Add(_subtitleLabel);
         header.Controls.Add(titleStack, 1, 0);
 
@@ -859,8 +859,8 @@ public sealed class MainForm : Form
         catch (Exception ex) { AppendLog($"Ошибка автозапуска: {ex.Message}"); }
 
         _relay.Restart();
-        Text = $"QuickBeam — {_store.Config.DeviceName}";
-        _subtitleLabel.Text = $"{_store.Config.DeviceName}  •  AES-256-GCM";
+        Text = $"QuickBeam — Передача файлов ({_store.Config.DeviceName})";
+        _subtitleLabel.Text = $"{_store.Config.DeviceName}  •  ПК ⇄ Android  •  AES-256-GCM";
         RefreshIps();
         _settingsSavedLabel.Text = "✓ Сохранено";
         AppendLog("Настройки сохранены.");

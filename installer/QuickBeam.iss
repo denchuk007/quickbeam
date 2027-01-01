@@ -1,11 +1,12 @@
 #define MyAppName "QuickBeam"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.3"
 #define MyAppPublisher "QuickBeam"
 #define MyAppExeName "QuickBeam.exe"
 
 [Setup]
 AppId={{8F3B4A7E-1E5D-4C2B-9D8F-2B9E4E7F1C3A}
 AppName={#MyAppName}
+AppVerName={#MyAppName} — Передача файлов ({#MyAppVersion})
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\{#MyAppName}
@@ -37,7 +38,7 @@ Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Registry]
-Root: HKCU; Subkey: "Software\Classes\*\shell\QuickBeam"; ValueType: string; ValueName: ""; ValueData: "Отправить через QuickBeam"; Tasks: contextmenu; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\*\shell\QuickBeam"; ValueType: string; ValueName: ""; ValueData: "Отправить файл через QuickBeam"; Tasks: contextmenu; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\*\shell\QuickBeam"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#MyAppExeName}"",0"; Tasks: contextmenu
 Root: HKCU; Subkey: "Software\Classes\*\shell\QuickBeam\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" --send ""%1"""; Tasks: contextmenu
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "QuickBeam"; ValueData: """{app}\{#MyAppExeName}"" --tray"; Tasks: autostart; Flags: uninsdeletevalue

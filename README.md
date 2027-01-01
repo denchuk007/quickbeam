@@ -2,7 +2,7 @@
   <img src="docs/images/banner.jpg" alt="QuickBeam Banner" width="100%">
 </p>
 
-<h1 align="center">QuickBeam</h1>
+<h1 align="center">QuickBeam — Передача файлов ПК ⇄ Android</h1>
 
 <p align="center">
   Лёгкий, быстрый и зашифрованный обмен файлами между <strong>Windows</strong> и <strong>Android</strong><br>

@@ -18,7 +18,7 @@ public static class ExplorerIntegration
     {
         var exePath = Environment.ProcessPath ?? Application.ExecutablePath;
         using var key = Registry.CurrentUser.CreateSubKey(FileShellKey);
-        key.SetValue("", "Отправить через QuickBeam");
+        key.SetValue("", "Отправить файл через QuickBeam");
         key.SetValue("Icon", $"\"{exePath}\",0");
         using var cmd = key.CreateSubKey("command");
         cmd.SetValue("", $"\"{exePath}\" --send \"%1\"");
