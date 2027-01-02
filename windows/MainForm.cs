@@ -37,14 +37,23 @@ public sealed class MainForm : Form
     private Label _ipLabel = null!;
     private Label _relayStatus = null!;
 
+    private readonly System.Windows.Forms.Timer _updateTimer = new() { Interval = 6 * 60 * 60 * 1000 };
+    private DateTime _lastUpdateCheckUtc = DateTime.MinValue;
+    private string _updateStatusText = "";
+    private string _selectedLang = "system";
+    private string _selectedTheme = "system";
+    private bool _checkingUpdates;
+
     private TextBox _nameBox = null!;
     private TextBox _dirBox = null!;
     private TextBox _relayBox = null!;
-    private ComboBox _langCombo = null!;
-    private ComboBox _themeCombo = null!;
     private CheckBox _contextMenuChk = null!;
     private CheckBox _autostartChk = null!;
     private Label _settingsSavedLabel = null!;
+    private Label _updateStatusLabel = null!;
+    private RoundedButton _checkUpdateBtn = null!;
+    private readonly List<(string Key, RoundedButton Btn)> _langButtons = new();
+    private readonly List<(string Key, RoundedButton Btn)> _themeButtons = new();
 
     public MainForm(
         ConfigStore store,
@@ -80,12 +89,16 @@ public sealed class MainForm : Form
 
         HandleCreated += (_, _) => Theme.ApplyDarkTitleBar(this);
 
+        _selectedLang = _store.Config.Language.ToLowerInvariant();
+        _selectedTheme = _store.Config.Theme.ToLowerInvariant();
         BuildTrayMenu();
         RebuildUi();
         HookEvents();
 
-        // Check for updates asynchronously on startup
-        _ = CheckForUpdatesAsync();
+        // Auto-check updates on startup and periodically every 6 hours while in tray
+        _updateTimer.Tick += (_, _) => _ = CheckForUpdatesAsync(force: true);
+        _updateTimer.Start();
+        _ = CheckForUpdatesAsync(force: true);
 
         if (startInTray)
         {
@@ -503,115 +516,45 @@ public sealed class MainForm : Form
 
     private void BuildSettingsPage()
     {
-        var card = new RoundedCard
+        _settingsPage.AutoScroll = true;
+        _settingsPage.Padding = new Padding(0, 0, 4, 8);
+
+        var stack = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
             AutoSize = true,
-            Padding = new Padding(24, 20, 24, 22),
-            Margin = new Padding(0)
+            ColumnCount = 1,
+            BackColor = Theme.Bg
         };
+        stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-        var grid = new TableLayoutPanel
+        // --- Card 1: General & Network ---
+        var genCard = new RoundedCard { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(20, 16, 20, 14), Margin = new Padding(0, 0, 0, 12) };
+        var genGrid = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, BackColor = Theme.Surface };
+        genGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 175));
+        genGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        genGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var genTitle = new Label
         {
-            Dock = DockStyle.Top,
+            Text = Strings.SectionGeneral,
             AutoSize = true,
-            ColumnCount = 2,
-            BackColor = Theme.Surface
+            Font = new Font("Segoe UI Semibold", 10.5f),
+            ForeColor = Theme.AccentCyan,
+            Margin = new Padding(0, 0, 0, 10)
         };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        genGrid.Controls.Add(genTitle, 0, 0);
+        genGrid.SetColumnSpan(genTitle, 2);
 
-        _nameBox = new TextBox
-        {
-            Dock = DockStyle.Fill,
-            Font = new Font("Segoe UI", 10f),
-            BackColor = Theme.ConsoleBg,
-            ForeColor = Theme.Text,
-            BorderStyle = BorderStyle.FixedSingle,
-            Text = _store.Config.DeviceName
-        };
-        _dirBox = new TextBox
-        {
-            Dock = DockStyle.Fill,
-            ReadOnly = true,
-            Font = new Font("Segoe UI", 10f),
-            BackColor = Theme.ConsoleBg,
-            ForeColor = Theme.Text,
-            BorderStyle = BorderStyle.FixedSingle,
-            Text = _store.Config.DownloadDir
-        };
-        _relayBox = new TextBox
-        {
-            Dock = DockStyle.Fill,
-            Font = new Font("Segoe UI", 10f),
-            BackColor = Theme.ConsoleBg,
-            ForeColor = Theme.Text,
-            BorderStyle = BorderStyle.FixedSingle,
-            PlaceholderText = Strings.SettingRelayPlaceholder,
-            Text = _store.Config.RelayUrl
-        };
+        _nameBox = new TextBox { Dock = DockStyle.Fill, Font = new Font("Segoe UI", 10f), BackColor = Theme.ConsoleBg, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Text = _store.Config.DeviceName };
+        _dirBox = new TextBox { Dock = DockStyle.Fill, ReadOnly = true, Font = new Font("Segoe UI", 10f), BackColor = Theme.ConsoleBg, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, Text = _store.Config.DownloadDir };
+        _relayBox = new TextBox { Dock = DockStyle.Fill, Font = new Font("Segoe UI", 10f), BackColor = Theme.ConsoleBg, ForeColor = Theme.Text, BorderStyle = BorderStyle.FixedSingle, PlaceholderText = Strings.SettingRelayPlaceholder, Text = _store.Config.RelayUrl };
 
-        _langCombo = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Font = new Font("Segoe UI", 10f),
-            BackColor = Theme.ConsoleBg,
-            ForeColor = Theme.Text,
-            Width = 240
-        };
-        _langCombo.Items.AddRange(new object[] { Strings.OptionSystem, "English", "Русский" });
-        _langCombo.SelectedIndex = _store.Config.Language.ToLowerInvariant() switch { "en" => 1, "ru" => 2, _ => 0 };
-
-        _themeCombo = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Font = new Font("Segoe UI", 10f),
-            BackColor = Theme.ConsoleBg,
-            ForeColor = Theme.Text,
-            Width = 240
-        };
-        _themeCombo.Items.AddRange(new object[] { Strings.OptionThemeSystem, Strings.OptionThemeLight, Strings.OptionThemeDark });
-        _themeCombo.SelectedIndex = _store.Config.Theme.ToLowerInvariant() switch { "light" => 1, "dark" => 2, _ => 0 };
-
-        _contextMenuChk = new CheckBox
-        {
-            Text = Strings.SettingContextMenu,
-            AutoSize = true,
-            Font = new Font("Segoe UI", 9.5f),
-            ForeColor = Theme.Text,
-            Checked = ExplorerIntegration.IsContextMenuRegistered()
-        };
-        _autostartChk = new CheckBox
-        {
-            Text = Strings.SettingAutostart,
-            AutoSize = true,
-            Font = new Font("Segoe UI", 9.5f),
-            ForeColor = Theme.Text,
-            Checked = ExplorerIntegration.IsAutostartEnabled()
-        };
-        _settingsSavedLabel = new Label
-        {
-            AutoSize = true,
-            Font = new Font("Segoe UI Semibold", 9.5f),
-            ForeColor = Theme.Success,
-            Text = ""
-        };
-
-        AddSettingRow(grid, 0, Strings.SettingName, _nameBox);
-
-        var dirRow = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            AutoSize = true,
-            ColumnCount = 2,
-            RowCount = 1,
-            BackColor = Theme.Surface,
-            Margin = new Padding(0)
-        };
+        AddSettingRow(genGrid, 1, Strings.SettingName, _nameBox);
+        var dirRow = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, RowCount = 1, BackColor = Theme.Surface, Margin = new Padding(0) };
         dirRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         dirRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _dirBox.Margin = new Padding(0, 4, 10, 0);
-        var browseBtn = Theme.MakeButton(Strings.BtnBrowse, minWidth: 100);
+        var browseBtn = Theme.MakeButton(Strings.BtnBrowse, minWidth: 96);
         browseBtn.Click += (_, _) =>
         {
             using var dlg = new FolderBrowserDialog { SelectedPath = _dirBox.Text };
@@ -619,38 +562,123 @@ public sealed class MainForm : Form
         };
         dirRow.Controls.Add(_dirBox, 0, 0);
         dirRow.Controls.Add(browseBtn, 1, 0);
-        AddSettingRow(grid, 1, Strings.SettingDir, dirRow);
+        AddSettingRow(genGrid, 2, Strings.SettingDir, dirRow);
+        AddSettingRow(genGrid, 3, Strings.SettingRelay, _relayBox);
+        genCard.Controls.Add(genGrid);
+        stack.Controls.Add(genCard);
 
-        AddSettingRow(grid, 2, Strings.SettingRelay, _relayBox);
-        AddSettingRow(grid, 3, Strings.SettingLanguage, _langCombo);
-        AddSettingRow(grid, 4, Strings.SettingTheme, _themeCombo);
-
-        grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        _contextMenuChk.Margin = new Padding(0, 14, 0, 6);
-        grid.Controls.Add(_contextMenuChk, 1, 5);
-
-        grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        _autostartChk.Margin = new Padding(0, 4, 0, 18);
-        grid.Controls.Add(_autostartChk, 1, 6);
-
-        grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var saveRow = new FlowLayoutPanel
+        // --- Card 2: Appearance & Language (pill segmented selectors instead of ugly white ComboBox) ---
+        var appCard = new RoundedCard { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(20, 16, 20, 14), Margin = new Padding(0, 0, 0, 12) };
+        var appGrid = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, BackColor = Theme.Surface };
+        appGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 175));
+        appGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        appGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        var appTitle = new Label
         {
+            Text = Strings.SectionAppearance,
             AutoSize = true,
-            FlowDirection = FlowDirection.LeftToRight,
-            WrapContents = false,
-            BackColor = Theme.Surface,
-            Margin = new Padding(0)
+            Font = new Font("Segoe UI Semibold", 10.5f),
+            ForeColor = Theme.AccentCyan,
+            Margin = new Padding(0, 0, 0, 10)
         };
+        appGrid.Controls.Add(appTitle, 0, 0);
+        appGrid.SetColumnSpan(appTitle, 2);
+
+        _langButtons.Clear();
+        var langFlow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, BackColor = Theme.Surface };
+        foreach (var (key, label) in new[] { ("system", Strings.OptionSystem), ("en", "English"), ("ru", "Русский") })
+        {
+            var b = Theme.MakeButton(label, primary: _selectedLang == key, minWidth: 105);
+            b.Margin = new Padding(0, 0, 8, 4);
+            b.Click += (_, _) => { _selectedLang = key; RefreshPillSelection(_langButtons, key); };
+            _langButtons.Add((key, b));
+            langFlow.Controls.Add(b);
+        }
+        AddSettingRow(appGrid, 1, Strings.SettingLanguage, langFlow);
+
+        _themeButtons.Clear();
+        var themeFlow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, BackColor = Theme.Surface };
+        foreach (var (key, label) in new[] { ("system", Strings.OptionThemeSystem), ("light", Strings.OptionThemeLight), ("dark", Strings.OptionThemeDark) })
+        {
+            var b = Theme.MakeButton(label, primary: _selectedTheme == key, minWidth: 105);
+            b.Margin = new Padding(0, 0, 8, 4);
+            b.Click += (_, _) => { _selectedTheme = key; RefreshPillSelection(_themeButtons, key); };
+            _themeButtons.Add((key, b));
+            themeFlow.Controls.Add(b);
+        }
+        AddSettingRow(appGrid, 2, Strings.SettingTheme, themeFlow);
+        appCard.Controls.Add(appGrid);
+        stack.Controls.Add(appCard);
+
+        // --- Card 3: Windows Integration ---
+        var intCard = new RoundedCard { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(20, 16, 20, 16), Margin = new Padding(0, 0, 0, 12) };
+        var intFlow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Theme.Surface };
+        intFlow.Controls.Add(new Label
+        {
+            Text = Strings.SectionIntegration,
+            AutoSize = true,
+            Font = new Font("Segoe UI Semibold", 10.5f),
+            ForeColor = Theme.AccentCyan,
+            Margin = new Padding(0, 0, 0, 8)
+        });
+        _contextMenuChk = new CheckBox { Text = Strings.SettingContextMenu, AutoSize = true, Font = new Font("Segoe UI", 9.5f), ForeColor = Theme.Text, Checked = ExplorerIntegration.IsContextMenuRegistered(), Margin = new Padding(0, 2, 0, 6) };
+        _autostartChk = new CheckBox { Text = Strings.SettingAutostart, AutoSize = true, Font = new Font("Segoe UI", 9.5f), ForeColor = Theme.Text, Checked = ExplorerIntegration.IsAutostartEnabled(), Margin = new Padding(0, 2, 0, 2) };
+        intFlow.Controls.Add(_contextMenuChk);
+        intFlow.Controls.Add(_autostartChk);
+        intCard.Controls.Add(intFlow);
+        stack.Controls.Add(intCard);
+
+        // --- Card 4: Updates & About ---
+        var updCard = new RoundedCard { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(20, 16, 20, 16), Margin = new Padding(0, 0, 0, 14) };
+        var updFlow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, BackColor = Theme.Surface };
+        var curVer = UpdateChecker.GetCurrentVersion().ToString(3);
+        updFlow.Controls.Add(new Label
+        {
+            Text = $"{Strings.SectionUpdates}  •  {Strings.VersionLabel($"v{curVer}")}",
+            AutoSize = true,
+            Font = new Font("Segoe UI Semibold", 10f),
+            ForeColor = Theme.Text,
+            Margin = new Padding(0, 8, 16, 4)
+        });
+        _checkUpdateBtn = Theme.MakeButton(Strings.CheckUpdates, minWidth: 165);
+        _checkUpdateBtn.Margin = new Padding(0, 0, 12, 4);
+        _checkUpdateBtn.Click += async (_, _) => await CheckForUpdatesAsync(force: true, showUpToDate: true);
+        _updateStatusLabel = new Label
+        {
+            Text = _updateStatusText,
+            AutoSize = true,
+            Font = new Font("Segoe UI Semibold", 9f),
+            ForeColor = Theme.Success,
+            Margin = new Padding(0, 9, 0, 4)
+        };
+        updFlow.Controls.Add(_checkUpdateBtn);
+        updFlow.Controls.Add(_updateStatusLabel);
+        updCard.Controls.Add(updFlow);
+        stack.Controls.Add(updCard);
+
+        // --- Save Bar ---
+        var saveRow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, BackColor = Theme.Bg, Margin = new Padding(0, 0, 0, 8) };
         var saveBtn = Theme.MakeButton(Strings.BtnSaveSettings, primary: true, minWidth: 190);
         saveBtn.Click += (_, _) => SaveSettings();
-        _settingsSavedLabel.Margin = new Padding(14, 9, 0, 0);
+        _settingsSavedLabel = new Label { AutoSize = true, Font = new Font("Segoe UI Semibold", 9.5f), ForeColor = Theme.Success, Text = "", Margin = new Padding(14, 9, 0, 0) };
         saveRow.Controls.Add(saveBtn);
         saveRow.Controls.Add(_settingsSavedLabel);
-        grid.Controls.Add(saveRow, 1, 7);
+        stack.Controls.Add(saveRow);
 
-        card.Controls.Add(grid);
-        _settingsPage.Controls.Add(card);
+        _settingsPage.Controls.Add(stack);
+    }
+
+    private static void RefreshPillSelection(List<(string Key, RoundedButton Btn)> items, string selectedKey)
+    {
+        foreach (var (key, btn) in items)
+        {
+            bool active = string.Equals(key, selectedKey, StringComparison.OrdinalIgnoreCase);
+            btn.BaseColor = active ? Theme.Primary : Theme.Surface;
+            btn.HoverColor = active ? Theme.PrimaryHover : Theme.ButtonHover;
+            btn.BorderColor = active ? Color.Transparent : Theme.Border;
+            btn.ForeColor = active ? Color.White : Theme.Text;
+            btn.Invalidate();
+        }
     }
 
     private static void AddSettingRow(TableLayoutPanel panel, int row, string label, Control control)
@@ -761,20 +789,58 @@ public sealed class MainForm : Form
         _server.FileReceived += (peer, path, size) => SafeUi(() => OnFileReceived(peer, path, size));
     }
 
-    private async Task CheckForUpdatesAsync()
+    private async Task CheckForUpdatesAsync(bool force = false, bool showUpToDate = false)
     {
-        var info = await UpdateChecker.CheckAsync();
-        if (info == null) return;
-        SafeUi(() =>
+        if (_checkingUpdates) return;
+        if (!force && (DateTime.UtcNow - _lastUpdateCheckUtc).TotalMinutes < 15) return;
+
+        _checkingUpdates = true;
+        _lastUpdateCheckUtc = DateTime.UtcNow;
+        if (showUpToDate)
         {
-            _availableUpdate = info;
-            if (!_downloadingUpdate)
+            SafeUi(() =>
             {
-                _updateBtn.Text = Strings.UpdateAvailable(info.LatestTag);
-                _updateBtn.Visible = true;
-                _updateBtn.Invalidate();
-            }
-        });
+                if (_checkUpdateBtn != null && !_checkUpdateBtn.IsDisposed)
+                    _checkUpdateBtn.Text = Strings.CheckingUpdates;
+                if (_updateStatusLabel != null && !_updateStatusLabel.IsDisposed)
+                    _updateStatusLabel.Text = "";
+            });
+        }
+
+        try
+        {
+            var info = await UpdateChecker.CheckAsync();
+            SafeUi(() =>
+            {
+                if (_checkUpdateBtn != null && !_checkUpdateBtn.IsDisposed)
+                    _checkUpdateBtn.Text = Strings.CheckUpdates;
+
+                if (info != null)
+                {
+                    _availableUpdate = info;
+                    _updateStatusText = Strings.UpdateAvailable(info.LatestTag);
+                    if (!_downloadingUpdate)
+                    {
+                        _updateBtn.Text = Strings.UpdateAvailable(info.LatestTag);
+                        _updateBtn.Visible = true;
+                        _updateBtn.Invalidate();
+                    }
+                    if (_updateStatusLabel != null && !_updateStatusLabel.IsDisposed)
+                        _updateStatusLabel.Text = _updateStatusText;
+                }
+                else if (showUpToDate)
+                {
+                    var cur = $"v{UpdateChecker.GetCurrentVersion().ToString(3)}";
+                    _updateStatusText = Strings.UpToDate(cur);
+                    if (_updateStatusLabel != null && !_updateStatusLabel.IsDisposed)
+                        _updateStatusLabel.Text = _updateStatusText;
+                }
+            });
+        }
+        finally
+        {
+            _checkingUpdates = false;
+        }
     }
 
     private async Task DownloadAndInstallUpdateAsync()
@@ -1019,8 +1085,8 @@ public sealed class MainForm : Form
         _store.Config.DeviceName = string.IsNullOrWhiteSpace(_nameBox.Text) ? Environment.MachineName : _nameBox.Text.Trim();
         _store.Config.DownloadDir = string.IsNullOrWhiteSpace(_dirBox.Text) ? ConfigStore.GetDefaultDownloadDir() : _dirBox.Text.Trim();
         _store.Config.RelayUrl = _relayBox.Text.Trim();
-        _store.Config.Language = _langCombo.SelectedIndex switch { 1 => "en", 2 => "ru", _ => "system" };
-        _store.Config.Theme = _themeCombo.SelectedIndex switch { 1 => "light", 2 => "dark", _ => "system" };
+        _store.Config.Language = _selectedLang;
+        _store.Config.Theme = _selectedTheme;
         _store.Save();
 
         try
@@ -1047,7 +1113,7 @@ public sealed class MainForm : Form
     {
         AppendLog(Strings.LogRefreshing);
         await _discovery.RefreshNowAsync(_client);
-        _ = CheckForUpdatesAsync();
+        _ = CheckForUpdatesAsync(force: true);
         RefreshPeers();
         RefreshPaired();
         RefreshIps();
@@ -1090,6 +1156,7 @@ public sealed class MainForm : Form
         }
         BringToFront();
         Activate();
+        _ = CheckForUpdatesAsync(force: false);
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
@@ -1103,6 +1170,7 @@ public sealed class MainForm : Form
             Hide();
             return;
         }
+        try { _updateTimer.Stop(); _updateTimer.Dispose(); } catch { }
         try { _tray.Visible = false; _tray.Dispose(); } catch { }
         base.OnFormClosing(e);
     }
@@ -1112,6 +1180,7 @@ public sealed class MainForm : Form
         if (IsExiting) return;
         IsExiting = true;
         _allowClose = true;
+        try { _updateTimer.Stop(); _updateTimer.Dispose(); } catch { }
         try { _tray.Visible = false; _tray.Dispose(); } catch { }
         try { Hide(); } catch { }
         try { _relay.Stop(); } catch { }

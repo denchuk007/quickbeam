@@ -89,6 +89,14 @@ class QbStrings(private val isRu: Boolean) {
         "Разрешите установку обновлений из QuickBeam и нажмите кнопку снова"
     else
         "Allow installing updates from QuickBeam, then tap again"
+    val checkUpdates get() = if (isRu) "Проверить обновления" else "Check for updates"
+    val checkingUpdates get() = if (isRu) "Проверка..." else "Checking..."
+    fun upToDate(ver: String) = if (isRu) "✓ Установлена последняя версия (v$ver)" else "✓ You have the latest version (v$ver)"
+    val sectionGeneral get() = if (isRu) "Сеть и устройство" else "Network & Device"
+    val sectionAppearance get() = if (isRu) "Внешний вид и язык" else "Appearance & Language"
+    val sectionUpdates get() = if (isRu) "Обновления и о программе" else "Updates & About"
+    val back get() = if (isRu) "Назад" else "Back"
+    fun versionLabel(ver: String) = if (isRu) "Версия v$ver" else "Version v$ver"
 
     companion object {
         fun resolve(preference: String): QbStrings {

@@ -48,6 +48,14 @@ public static class Strings
     public static string UpdateFailed(string msg) => _isRu
         ? $"Не удалось скачать обновление:\n{msg}"
         : $"Failed to download update:\n{msg}";
+    public static string CheckUpdates => _isRu ? "Проверить обновления" : "Check for updates";
+    public static string CheckingUpdates => _isRu ? "Проверка..." : "Checking...";
+    public static string UpToDate(string ver) => _isRu ? $"✓ Установлена последняя версия ({ver})" : $"✓ You have the latest version ({ver})";
+    public static string SectionGeneral => _isRu ? "Сеть и файлы" : "Network & Files";
+    public static string SectionAppearance => _isRu ? "Внешний вид и язык" : "Appearance & Language";
+    public static string SectionIntegration => _isRu ? "Интеграция с Windows" : "Windows Integration";
+    public static string SectionUpdates => _isRu ? "Обновления и о программе" : "Updates & About";
+    public static string VersionLabel(string ver) => _isRu ? $"Версия {ver}" : $"Version {ver}";
 
     public static string PinInactive => _isRu ? "PIN не активен" : "PIN inactive";
     public static string PinActive(string pin) => _isRu ? $"PIN: {pin}  •  3 мин" : $"PIN: {pin}  •  3 min";

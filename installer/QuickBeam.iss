@@ -1,5 +1,5 @@
 #define MyAppName "QuickBeam"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.3.0"
 #define MyAppPublisher "QuickBeam"
 #define MyAppExeName "QuickBeam.exe"
 

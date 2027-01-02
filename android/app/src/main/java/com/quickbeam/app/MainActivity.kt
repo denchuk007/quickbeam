@@ -69,6 +69,15 @@ class MainActivity : AppCompatActivity() {
     private var pendingShareUris: List<Uri> = emptyList()
     private var availableUpdate: UpdateInfo? = null
     private var downloadingUpdate = false
+    private var lastUpdateCheckMs = 0L
+    private var showingSettings = false
+    private var updateStatusText = ""
+    private var draftLang = "system"
+    private var draftTheme = "system"
+    private var draftName = ""
+    private var draftRelay = ""
+    private var settingsUpdateStatusView: TextView? = null
+    private var settingsCheckBtn: Button? = null
 
     private val pickFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) showSendPicker(uris)
@@ -93,7 +102,13 @@ class MainActivity : AppCompatActivity() {
         handleIncomingShare(intent)
 
         window.decorView.postDelayed({ hookEngine() }, 350)
-        checkForUpdates()
+        checkForUpdates(force = true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Android keeps apps alive in memory, so re-check on resume (throttled to 15 min)
+        checkForUpdates(force = false)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -209,6 +224,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildUi() {
+        if (showingSettings) {
+            buildSettingsUi()
+            return
+        }
         val wide = isLandscapeOrWide()
         val scroll = ScrollView(this).apply {
             setBackgroundColor(cBg)
@@ -495,14 +514,31 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(8), dp(14), dp(8), dp(14))
         }
 
-    private fun checkForUpdates() {
-        bg.execute {
-            val info = UpdateChecker.check(applicationContext) ?: return@execute
+    private fun checkForUpdates(force: Boolean = false, showUpToDate: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastUpdateCheckMs < 15 * 60 * 1000L) return
+        lastUpdateCheckMs = now
+        if (showUpToDate) {
             runOnUiThread {
-                availableUpdate = info
-                if (!downloadingUpdate) {
-                    updateBtn.text = str.updateAvailable(info.latestTag)
-                    updateBtn.visibility = View.VISIBLE
+                settingsCheckBtn?.text = str.checkingUpdates
+                settingsUpdateStatusView?.text = ""
+            }
+        }
+        bg.execute {
+            val info = UpdateChecker.check(applicationContext)
+            runOnUiThread {
+                settingsCheckBtn?.text = str.checkUpdates
+                if (info != null) {
+                    availableUpdate = info
+                    updateStatusText = str.updateAvailable(info.latestTag)
+                    if (!downloadingUpdate && ::updateBtn.isInitialized) {
+                        updateBtn.text = str.updateAvailable(info.latestTag)
+                        updateBtn.visibility = View.VISIBLE
+                    }
+                    settingsUpdateStatusView?.text = updateStatusText
+                } else if (showUpToDate) {
+                    updateStatusText = str.upToDate(UpdateChecker.getCurrentVersion(this@MainActivity))
+                    settingsUpdateStatusView?.text = updateStatusText
                 }
             }
         }
@@ -560,6 +596,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshLists() {
+        if (showingSettings) return
         val engine = TransferService.engineInstance ?: return
         val ips = engine.getLocalIps().joinToString("  •  ").ifBlank { str.noNetwork }
         ipText.text = str.ipLine(ips, Protocol.TRANSFER_PORT)
@@ -642,7 +679,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         toast(str.refreshing)
-        checkForUpdates()
+        checkForUpdates(force = true)
         engine.refreshNow { found, paired ->
             runOnUiThread {
                 refreshLists()
@@ -736,50 +773,141 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSettingsDialog() {
-        val engine = TransferService.engineInstance ?: return
-        val nameInput = styledEditText(str.settingName, engine.store.deviceName)
-        val relayInput = styledEditText(str.settingRelayHint, engine.store.relayUrl)
+        val engine = TransferService.engineInstance
+        draftName = engine?.store?.deviceName ?: store.deviceName
+        draftRelay = engine?.store?.relayUrl ?: store.relayUrl
+        draftLang = store.language
+        draftTheme = store.theme
+        showingSettings = true
+        buildUi()
+    }
 
-        val langItems = arrayOf(str.optSystem, "English", "Русский")
-        val langSpinner = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, langItems)
-            setSelection(when (store.language.lowercase()) { "en" -> 1; "ru" -> 2; else -> 0 })
+    private fun buildSettingsUi() {
+        val wide = isLandscapeOrWide()
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(cBg)
+            isFillViewport = true
         }
-
-        val themeItems = arrayOf(str.optThemeSystem, str.optLight, str.optDark)
-        val themeSpinner = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, themeItems)
-            setSelection(when (store.theme.lowercase()) { "light" -> 1; "dark" -> 2; else -> 0 })
-        }
-
-        val box = LinearLayout(this).apply {
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(12), dp(20), dp(4))
-            addView(TextView(context).apply { text = str.settingName; textSize = 12f; setTextColor(cMuted); setPadding(0, 0, 0, dp(4)) })
-            addView(nameInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(10) })
-            addView(TextView(context).apply { text = str.settingRelay; textSize = 12f; setTextColor(cMuted); setPadding(0, 0, 0, dp(4)) })
-            addView(relayInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(10) })
-            addView(TextView(context).apply { text = str.settingLang; textSize = 12f; setTextColor(cMuted); setPadding(0, 0, 0, dp(4)) })
-            addView(langSpinner, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(10) })
-            addView(TextView(context).apply { text = str.settingTheme; textSize = 12f; setTextColor(cMuted); setPadding(0, 0, 0, dp(4)) })
-            addView(themeSpinner)
+            setBackgroundColor(cBg)
+            val padH = if (wide) dp(28) else dp(16)
+            val padV = if (wide) dp(20) else dp(18)
+            setPadding(padH, padV, padH, dp(24))
         }
-        AlertDialog.Builder(this)
-            .setTitle(str.settingsTitle)
-            .setView(box)
-            .setPositiveButton(str.save) { _, _ ->
-                engine.store.deviceName = nameInput.text.toString()
-                engine.store.relayUrl = relayInput.text.toString()
-                store.language = when (langSpinner.selectedItemPosition) { 1 -> "en"; 2 -> "ru"; else -> "system" }
-                store.theme = when (themeSpinner.selectedItemPosition) { 1 -> "light"; 2 -> "dark"; else -> "system" }
-                engine.restartRelay()
-                applyThemeAndLang()
+
+        // Header matching main screen
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(16))
+        }
+        val backBtn = makeButton("← ${str.back}", primary = false) {
+            showingSettings = false
+            buildUi()
+            refreshLists()
+        }
+        header.addView(backBtn, LinearLayout.LayoutParams(WRAP_CONTENT, dp(42)).apply { marginEnd = dp(12) })
+        header.addView(TextView(this).apply {
+            text = str.settingsTitle
+            textSize = 20f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(cText)
+        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        root.addView(header)
+
+        // Card 1: Network & Device
+        val netCard = makeSectionCard(str.sectionGeneral, "")
+        val nameInput = styledEditText(str.settingName, draftName)
+        val relayInput = styledEditText(str.settingRelayHint, draftRelay)
+        netCard.addView(TextView(this).apply { text = str.settingName; textSize = 12f; setTextColor(cMuted); setPadding(0, 0, 0, dp(4)) })
+        netCard.addView(nameInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
+        netCard.addView(TextView(this).apply { text = str.settingRelay; textSize = 12f; setTextColor(cMuted); setPadding(0, 0, 0, dp(4)) })
+        netCard.addView(relayInput)
+        root.addView(netCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(14) })
+
+        // Card 2: Appearance & Language (pill selectors, D-Pad focus friendly!)
+        val appCard = makeSectionCard(str.sectionAppearance, "")
+        appCard.addView(TextView(this).apply { text = str.settingLang; textSize = 12f; setTextColor(cMuted); setPadding(0, 0, 0, dp(6)) })
+        val langRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("system" to str.optSystem, "en" to "English", "ru" to "Русский").forEachIndexed { idx, (code, label) ->
+            val b = makeButton(label, primary = draftLang.equals(code, ignoreCase = true)) {
+                draftName = nameInput.text.toString()
+                draftRelay = relayInput.text.toString()
+                draftLang = code
                 buildUi()
-                refreshLists()
-                toast(str.saved)
             }
-            .setNegativeButton(str.cancel, null)
-            .show()
+            langRow.addView(b, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                if (idx > 0) marginStart = dp(4)
+                if (idx < 2) marginEnd = dp(4)
+            })
+        }
+        appCard.addView(langRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(14) })
+
+        appCard.addView(TextView(this).apply { text = str.settingTheme; textSize = 12f; setTextColor(cMuted); setPadding(0, 0, 0, dp(6)) })
+        val themeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("system" to str.optThemeSystem, "light" to str.optLight, "dark" to str.optDark).forEachIndexed { idx, (code, label) ->
+            val b = makeButton(label, primary = draftTheme.equals(code, ignoreCase = true)) {
+                draftName = nameInput.text.toString()
+                draftRelay = relayInput.text.toString()
+                draftTheme = code
+                buildUi()
+            }
+            themeRow.addView(b, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+                if (idx > 0) marginStart = dp(4)
+                if (idx < 2) marginEnd = dp(4)
+            })
+        }
+        appCard.addView(themeRow)
+        root.addView(appCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(14) })
+
+        // Card 3: Updates & About
+        val curVer = UpdateChecker.getCurrentVersion(this)
+        val updCard = makeSectionCard(str.sectionUpdates, str.versionLabel(curVer))
+        if (availableUpdate != null) {
+            updateBtn = makeButton(
+                if (downloadingUpdate) str.updateDownloading(0) else str.updateAvailable(availableUpdate!!.latestTag),
+                primary = false,
+                success = true
+            ) { startInAppUpdate() }
+            updCard.addView(updateBtn, LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { bottomMargin = dp(8) })
+        }
+        val checkBtn = makeButton(str.checkUpdates, primary = false) {
+            checkForUpdates(force = true, showUpToDate = true)
+        }
+        settingsCheckBtn = checkBtn
+        updCard.addView(checkBtn, LinearLayout.LayoutParams(MATCH_PARENT, dp(44)))
+        val statusTv = TextView(this).apply {
+            text = updateStatusText
+            textSize = 12.5f
+            setTextColor(cSuccess)
+            setPadding(0, dp(8), 0, 0)
+        }
+        settingsUpdateStatusView = statusTv
+        updCard.addView(statusTv)
+        root.addView(updCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(16) })
+
+        // Save button
+        val saveBtn = makeButton(str.save, primary = true) {
+            val engine = TransferService.engineInstance
+            engine?.store?.deviceName = nameInput.text.toString()
+            engine?.store?.relayUrl = relayInput.text.toString()
+            store.deviceName = nameInput.text.toString()
+            store.relayUrl = relayInput.text.toString()
+            store.language = draftLang
+            store.theme = draftTheme
+            engine?.restartRelay()
+            showingSettings = false
+            applyThemeAndLang()
+            buildUi()
+            refreshLists()
+            toast(str.saved)
+        }
+        root.addView(saveBtn, LinearLayout.LayoutParams(MATCH_PARENT, dp(48)))
+
+        scroll.addView(root)
+        setContentView(scroll)
+        if (wide) backBtn.post { backBtn.requestFocus() }
     }
 
     private fun handleIncomingShare(intent: Intent?) {
