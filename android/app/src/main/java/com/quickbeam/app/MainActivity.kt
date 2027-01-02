@@ -1,6 +1,7 @@
 package com.quickbeam.app
 
 import android.Manifest
+import android.app.Dialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -78,6 +79,7 @@ class MainActivity : AppCompatActivity() {
     private var downloadingUpdate = false
     private var lastUpdateCheckMs = 0L
     private var showingSettings = false
+    private var settingsDialog: Dialog? = null
     private var updateStatusText = ""
     private var draftLang = "system"
     private var draftTheme = "system"
@@ -123,6 +125,7 @@ class MainActivity : AppCompatActivity() {
         applyThemeAndLang()
         buildUi()
         refreshLists()
+        if (showingSettings) buildSettingsOverlay()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -239,10 +242,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun buildUi() {
-        if (showingSettings) {
-            buildSettingsUi()
-            return
-        }
         val wide = isLandscapeOrWide()
         val scroll = ScrollView(this).apply {
             setBackgroundColor(cBg)
@@ -853,10 +852,49 @@ class MainActivity : AppCompatActivity() {
         draftLang = store.language
         draftTheme = store.theme
         showingSettings = true
-        buildUi()
+        buildSettingsOverlay()
     }
 
-    private fun buildSettingsUi() {
+    private fun dismissSettingsOverlay() {
+        showingSettings = false
+        settingsDialog?.dismiss()
+        settingsDialog = null
+        refreshLists()
+    }
+
+    private fun buildSettingsOverlay() {
+        val existing = settingsDialog
+        val dialog = existing ?: Dialog(this, android.R.style.Theme_NoTitleBar).apply {
+            setOnDismissListener {
+                showingSettings = false
+                settingsDialog = null
+            }
+            window?.apply {
+                setLayout(MATCH_PARENT, MATCH_PARENT)
+                setBackgroundDrawable(android.graphics.drawable.ColorDrawable(cBg))
+                statusBarColor = cBg
+                navigationBarColor = cBg
+                val insets = WindowInsetsControllerCompat(this, decorView)
+                insets.isAppearanceLightStatusBars = !isDark
+                insets.isAppearanceLightNavigationBars = !isDark
+            }
+        }
+        settingsDialog = dialog
+        dialog.window?.apply {
+            statusBarColor = cBg
+            navigationBarColor = cBg
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(cBg))
+            val insets = WindowInsetsControllerCompat(this, decorView)
+            insets.isAppearanceLightStatusBars = !isDark
+            insets.isAppearanceLightNavigationBars = !isDark
+        }
+        val content = buildSettingsView()
+        dialog.setContentView(content)
+        dialog.window?.setLayout(MATCH_PARENT, MATCH_PARENT)
+        if (!dialog.isShowing) dialog.show()
+    }
+
+    private fun buildSettingsView(): View {
         val wide = isLandscapeOrWide()
         val scroll = ScrollView(this).apply {
             setBackgroundColor(cBg)
@@ -877,9 +915,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, 0, 0, dp(16))
         }
         val backBtn = makeIconButton(R.drawable.ic_arrow_back, str.back, danger = false) {
-            showingSettings = false
-            buildUi()
-            refreshLists()
+            dismissSettingsOverlay()
         }
         header.addView(backBtn, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(12) })
         header.addView(TextView(this).apply {
@@ -889,6 +925,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(cText)
         }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         header.addView(makeIconButton(R.drawable.ic_power, str.exit, danger = true) {
+            dismissSettingsOverlay()
             exitAppCompletely()
         }, LinearLayout.LayoutParams(dp(40), dp(40)))
         root.addView(header)
@@ -912,7 +949,7 @@ class MainActivity : AppCompatActivity() {
                 draftName = nameInput.text.toString()
                 draftRelay = relayInput.text.toString()
                 draftLang = code
-                buildUi()
+                buildSettingsOverlay()
             }
             langRow.addView(b, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
                 if (idx > 0) marginStart = dp(4)
@@ -928,7 +965,7 @@ class MainActivity : AppCompatActivity() {
                 draftName = nameInput.text.toString()
                 draftRelay = relayInput.text.toString()
                 draftTheme = code
-                buildUi()
+                buildSettingsOverlay()
             }
             themeRow.addView(b, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
                 if (idx > 0) marginStart = dp(4)
@@ -974,7 +1011,7 @@ class MainActivity : AppCompatActivity() {
             store.language = draftLang
             store.theme = draftTheme
             engine?.restartRelay()
-            showingSettings = false
+            dismissSettingsOverlay()
             applyThemeAndLang()
             buildUi()
             refreshLists()
@@ -983,8 +1020,8 @@ class MainActivity : AppCompatActivity() {
         root.addView(saveBtn, LinearLayout.LayoutParams(MATCH_PARENT, dp(48)))
 
         scroll.addView(root)
-        setContentView(scroll)
         if (wide) backBtn.post { backBtn.requestFocus() }
+        return scroll
     }
 
     private fun handleIncomingShare(intent: Intent?) {
