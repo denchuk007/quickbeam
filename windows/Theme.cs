@@ -171,9 +171,17 @@ public static class Theme
         return path;
     }
 
-    public static RoundedButton MakeButton(string text, bool primary = false, bool danger = false, bool success = false, bool softSelected = false, int minWidth = 0)
+    public static RoundedButton MakeButton(
+        string text,
+        bool primary = false,
+        bool danger = false,
+        bool success = false,
+        bool softSelected = false,
+        bool onCard = false,
+        HeaderIconKind? icon = null,
+        int minWidth = 0)
     {
-        Color baseCol = primary ? Primary : success ? SuccessBtn : softSelected ? SoftSelectedBg : Surface;
+        Color baseCol = primary ? Primary : success ? SuccessBtn : softSelected ? SoftSelectedBg : onCard ? SurfaceAlt : Surface;
         Color hoverCol = primary ? PrimaryHover : success ? SuccessBtnHover : softSelected ? SoftSelectedHover : ButtonHover;
         Color borderCol = primary || success ? Color.Transparent : softSelected ? SoftSelectedBorder : Border;
         Color foreCol = primary || success ? Color.White : softSelected ? SoftSelectedText : danger ? DangerText : Text;
@@ -181,6 +189,7 @@ public static class Theme
         var btn = new RoundedButton
         {
             Text = text,
+            IconKind = icon,
             Font = new Font("Segoe UI Semibold", 9.5f),
             ForeColor = foreCol,
             BaseColor = baseCol,
@@ -194,14 +203,133 @@ public static class Theme
             AutoSize = false
         };
         var measured = TextRenderer.MeasureText(text, btn.Font, Size.Empty, TextFormatFlags.NoPrefix);
-        btn.Width = Math.Max(minWidth, measured.Width + 32);
+        int iconExtra = icon.HasValue ? 22 : 0;
+        btn.Width = Math.Max(minWidth, measured.Width + iconExtra + 32);
         return btn;
+    }
+
+    /// <summary>Draws unified Material-style vector icons (matching Android Icons.Default.*).</summary>
+    public static void DrawIcon(Graphics g, HeaderIconKind kind, float cx, float cy, float size, Color color, Color holeFill)
+    {
+        float s = size / 24f;
+        using var brush = new SolidBrush(color);
+        using var pen = new Pen(color, Math.Max(1.6f, 2.2f * s))
+        {
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round,
+            LineJoin = LineJoin.Round
+        };
+
+        switch (kind)
+        {
+            case HeaderIconKind.Settings:
+            {
+                // Material-style filled 6-tooth gear with circular center cutout
+                const int teeth = 6;
+                float outerR = 9.8f * s;
+                float innerR = 7.2f * s;
+                var pts = new List<PointF>();
+                for (int i = 0; i < teeth; i++)
+                {
+                    double baseA = i * (2.0 * Math.PI / teeth) - Math.PI / 2.0;
+                    double step = 2.0 * Math.PI / teeth;
+                    double[] offsets = { -0.22, -0.14, 0.14, 0.22, 0.50 };
+                    float[] radii = { innerR, outerR, outerR, innerR, innerR };
+                    for (int k = 0; k < offsets.Length; k++)
+                    {
+                        double a = baseA + offsets[k] * step;
+                        pts.Add(new PointF(cx + (float)Math.Cos(a) * radii[k], cy + (float)Math.Sin(a) * radii[k]));
+                    }
+                }
+                g.FillPolygon(brush, pts.ToArray());
+                float holeR = 3.6f * s;
+                using var holeBrush = new SolidBrush(holeFill);
+                g.FillEllipse(holeBrush, cx - holeR, cy - holeR, holeR * 2f, holeR * 2f);
+                break;
+            }
+
+            case HeaderIconKind.Back:
+                g.DrawLine(pen, cx + 7f * s, cy, cx - 6.5f * s, cy);
+                g.DrawLine(pen, cx - 0.5f * s, cy - 6f * s, cx - 6.5f * s, cy);
+                g.DrawLine(pen, cx - 0.5f * s, cy + 6f * s, cx - 6.5f * s, cy);
+                break;
+
+            case HeaderIconKind.Power:
+                g.DrawLine(pen, cx, cy - 8.5f * s, cx, cy - 1f * s);
+                g.DrawArc(pen, cx - 7.5f * s, cy - 6.5f * s, 15f * s, 15f * s, -45f, 270f);
+                break;
+
+            case HeaderIconKind.Refresh:
+                g.DrawArc(pen, cx - 7.5f * s, cy - 7.5f * s, 15f * s, 15f * s, 30f, 290f);
+                g.DrawLine(pen, cx + 5.5f * s, cy - 8f * s, cx + 7.2f * s, cy - 2.2f * s);
+                g.DrawLine(pen, cx + 1.5f * s, cy - 2.4f * s, cx + 7.2f * s, cy - 2.2f * s);
+                break;
+
+            case HeaderIconKind.Trash:
+                g.FillRectangle(brush, cx - 5.5f * s, cy - 4.5f * s, 11f * s, 12.5f * s);
+                g.FillRectangle(brush, cx - 7.5f * s, cy - 7.2f * s, 15f * s, 2.2f * s);
+                g.FillRectangle(brush, cx - 3f * s, cy - 9.2f * s, 6f * s, 2.2f * s);
+                break;
+
+            case HeaderIconKind.Download:
+                g.FillRectangle(brush, cx - 2f * s, cy - 8.5f * s, 4f * s, 7.5f * s);
+                g.FillPolygon(brush, new[]
+                {
+                    new PointF(cx - 6.5f * s, cy - 1f * s),
+                    new PointF(cx + 6.5f * s, cy - 1f * s),
+                    new PointF(cx, cy + 5.5f * s)
+                });
+                g.FillRectangle(brush, cx - 7.5f * s, cy + 7f * s, 15f * s, 2.2f * s);
+                break;
+
+            case HeaderIconKind.Send:
+                g.FillPolygon(brush, new[]
+                {
+                    new PointF(cx - 8f * s, cy - 7.5f * s),
+                    new PointF(cx + 8.5f * s, cy),
+                    new PointF(cx - 8f * s, cy + 7.5f * s),
+                    new PointF(cx - 5f * s, cy + 1.5f * s),
+                    new PointF(cx + 1.5f * s, cy),
+                    new PointF(cx - 5f * s, cy - 1.5f * s)
+                });
+                break;
+
+            case HeaderIconKind.Pin:
+                g.DrawEllipse(pen, cx - 7.5f * s, cy - 3.5f * s, 7f * s, 7f * s);
+                g.DrawLine(pen, cx - 0.5f * s, cy, cx + 8f * s, cy);
+                g.DrawLine(pen, cx + 4.5f * s, cy, cx + 4.5f * s, cy + 3.8f * s);
+                g.DrawLine(pen, cx + 7.8f * s, cy, cx + 7.8f * s, cy + 3.8f * s);
+                break;
+
+            case HeaderIconKind.Link:
+                g.DrawArc(pen, cx - 8.5f * s, cy - 4f * s, 8f * s, 8f * s, 90f, 180f);
+                g.DrawArc(pen, cx + 0.5f * s, cy - 4f * s, 8f * s, 8f * s, -90f, 180f);
+                g.DrawLine(pen, cx - 3.5f * s, cy, cx + 3.5f * s, cy);
+                break;
+
+            case HeaderIconKind.Folder:
+                g.FillPolygon(brush, new[]
+                {
+                    new PointF(cx - 8.5f * s, cy - 6.5f * s),
+                    new PointF(cx - 1.5f * s, cy - 6.5f * s),
+                    new PointF(cx + 0.5f * s, cy - 4.2f * s),
+                    new PointF(cx + 8.5f * s, cy - 4.2f * s),
+                    new PointF(cx + 8.5f * s, cy + 7f * s),
+                    new PointF(cx - 8.5f * s, cy + 7f * s)
+                });
+                break;
+
+            case HeaderIconKind.Check:
+                g.DrawLine(pen, cx - 6.5f * s, cy + 0.5f * s, cx - 1.5f * s, cy + 5.5f * s);
+                g.DrawLine(pen, cx - 1.5f * s, cy + 5.5f * s, cx + 7.5f * s, cy - 5f * s);
+                break;
+        }
     }
 }
 
 public sealed class RoundedCard : Panel
 {
-    public int CornerRadius { get; set; } = 12;
+    public int CornerRadius { get; set; } = 14;
     public Color FillColor { get; set; } = Theme.Surface;
     public Color BorderColor { get; set; } = Theme.Border;
 
@@ -209,7 +337,7 @@ public sealed class RoundedCard : Panel
     {
         DoubleBuffered = true;
         BackColor = Color.Transparent;
-        Padding = new Padding(12);
+        Padding = new Padding(14);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -227,11 +355,12 @@ public sealed class RoundedCard : Panel
 
 public sealed class RoundedButton : Button
 {
-    public int CornerRadius { get; set; } = 10;
+    public int CornerRadius { get; set; } = 12;
     public Color BaseColor { get; set; } = Theme.Surface;
     public Color HoverColor { get; set; } = Theme.ButtonHover;
     public Color BorderColor { get; set; } = Theme.Border;
     public float BorderThickness { get; set; } = 1f;
+    public HeaderIconKind? IconKind { get; set; }
     private bool _hovered;
     private bool _pressed;
 
@@ -274,17 +403,37 @@ public sealed class RoundedButton : Button
         }
 
         Color textColor = Enabled ? ForeColor : Theme.TextMuted;
-        TextRenderer.DrawText(
-            g,
-            Text,
-            Font,
-            ClientRectangle,
-            textColor,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        if (IconKind.HasValue)
+        {
+            const int iconSize = 15;
+            const int gap = 6;
+            var textSize = TextRenderer.MeasureText(Text, Font, new Size(Math.Max(10, Width - iconSize - gap - 16), Height), TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            int totalW = Math.Min(Width - 16, iconSize + gap + textSize.Width);
+            int startX = (Width - totalW) / 2;
+            Theme.DrawIcon(g, IconKind.Value, startX + iconSize / 2f, Height / 2f, iconSize, textColor, fill);
+            var textRect = new Rectangle(startX + iconSize + gap, 0, Math.Max(10, Width - (startX + iconSize + gap) - 8), Height);
+            TextRenderer.DrawText(
+                g,
+                Text,
+                Font,
+                textRect,
+                textColor,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        }
+        else
+        {
+            TextRenderer.DrawText(
+                g,
+                Text,
+                Font,
+                ClientRectangle,
+                textColor,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        }
     }
 }
 
-public enum HeaderIconKind { Settings, Back, Power, Trash }
+public enum HeaderIconKind { Settings, Back, Power, Trash, Refresh, Download, Send, Pin, Link, Folder, Check }
 
 public sealed class IconSquareButton : Button
 {
@@ -330,54 +479,7 @@ public sealed class IconSquareButton : Button
             g.DrawPath(pen, path);
 
         Color iconCol = Danger ? Theme.DangerText : Theme.Text;
-        float cx = Width / 2f;
-        float cy = Height / 2f;
-        using var ip = new Pen(iconCol, 1.9f)
-        {
-            StartCap = LineCap.Round,
-            EndCap = LineCap.Round,
-            LineJoin = LineJoin.Round
-        };
-
-        switch (IconKind)
-        {
-            case HeaderIconKind.Back:
-                g.DrawLine(ip, cx + 6f, cy, cx - 6f, cy);
-                g.DrawLine(ip, cx - 1f, cy - 5.5f, cx - 6.5f, cy);
-                g.DrawLine(ip, cx - 1f, cy + 5.5f, cx - 6.5f, cy);
-                break;
-
-            case HeaderIconKind.Power:
-                g.DrawLine(ip, cx, cy - 7.5f, cx, cy - 0.5f);
-                g.DrawArc(ip, cx - 7f, cy - 5.5f, 14f, 14f, -45f, 270f);
-                break;
-
-            case HeaderIconKind.Trash:
-                g.DrawLine(ip, cx - 7f, cy - 4.5f, cx + 7f, cy - 4.5f);
-                g.DrawRectangle(ip, cx - 3f, cy - 7f, 6f, 2.5f);
-                g.DrawLines(ip, new[]
-                {
-                    new PointF(cx - 5.2f, cy - 4.5f),
-                    new PointF(cx - 4.3f, cy + 6.8f),
-                    new PointF(cx + 4.3f, cy + 6.8f),
-                    new PointF(cx + 5.2f, cy - 4.5f)
-                });
-                break;
-
-            case HeaderIconKind.Settings:
-            default:
-                g.DrawEllipse(ip, cx - 3.2f, cy - 3.2f, 6.4f, 6.4f);
-                for (int i = 0; i < 8; i++)
-                {
-                    double ang = i * Math.PI / 4.0;
-                    float x1 = cx + (float)(Math.Cos(ang) * 5.2);
-                    float y1 = cy + (float)(Math.Sin(ang) * 5.2);
-                    float x2 = cx + (float)(Math.Cos(ang) * 8.0);
-                    float y2 = cy + (float)(Math.Sin(ang) * 8.0);
-                    g.DrawLine(ip, x1, y1, x2, y2);
-                }
-                break;
-        }
+        Theme.DrawIcon(g, IconKind, Width / 2f, Height / 2f, 20f, iconCol, fill);
 
         if (ShowBadge)
         {

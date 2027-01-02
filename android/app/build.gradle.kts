@@ -4,7 +4,7 @@ plugins {
 }
 
 val envVersionCode = System.getenv("QB_VERSION_CODE")?.toIntOrNull() ?: 10
-val envVersionName = System.getenv("QB_VERSION_NAME")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "1.3.4"
+val envVersionName = System.getenv("QB_VERSION_NAME")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "1.3.5"
 val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
 val hasReleaseKeystore = !keystorePath.isNullOrBlank() && file(keystorePath).exists()
 

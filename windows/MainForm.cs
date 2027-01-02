@@ -314,6 +314,15 @@ public sealed class MainForm : Form
             header.Controls.Add(titleStack, 1, 0);
         }
 
+        var refreshHeaderBtn = new IconSquareButton
+        {
+            IconKind = HeaderIconKind.Refresh,
+            Visible = !_showingSettings,
+            Margin = new Padding(0, 0, 8, 0)
+        };
+        tip.SetToolTip(refreshHeaderBtn, Strings.BtnRefresh);
+        refreshHeaderBtn.Click += async (_, _) => await ManualRefreshAsync();
+
         _settingsBtn = new IconSquareButton
         {
             IconKind = HeaderIconKind.Settings,
@@ -337,6 +346,7 @@ public sealed class MainForm : Form
             Margin = new Padding(0, 2, 0, 0),
             BackColor = Theme.Bg
         };
+        navPanel.Controls.Add(refreshHeaderBtn);
         navPanel.Controls.Add(_settingsBtn);
         navPanel.Controls.Add(exitBtn);
         header.Controls.Add(navPanel, 2, 0);
@@ -400,28 +410,24 @@ public sealed class MainForm : Form
             Margin = new Padding(0, 0, 0, 12),
             BackColor = Theme.Bg
         };
-        var sendBtn = Theme.MakeButton(Strings.BtnSendFile, primary: true);
+        var sendBtn = Theme.MakeButton(Strings.BtnSendFile, primary: true, icon: HeaderIconKind.Send);
         sendBtn.Margin = new Padding(0, 0, 8, 6);
         sendBtn.Click += (_, _) => PickAndSendFile();
 
-        var pairBtn = Theme.MakeButton(Strings.BtnShowPin);
+        var pairBtn = Theme.MakeButton(Strings.BtnShowPin, icon: HeaderIconKind.Pin);
         pairBtn.Margin = new Padding(0, 0, 8, 6);
         pairBtn.Click += (_, _) => ShowNewPin();
 
-        var connectBtn = Theme.MakeButton(Strings.BtnPairIp);
+        var connectBtn = Theme.MakeButton(Strings.BtnPairIp, icon: HeaderIconKind.Link);
         connectBtn.Margin = new Padding(0, 0, 8, 6);
         connectBtn.Click += async (_, _) => await PairManuallyAsync();
 
-        var openDirBtn = Theme.MakeButton(Strings.BtnDownloads);
-        openDirBtn.Margin = new Padding(0, 0, 8, 6);
+        var openDirBtn = Theme.MakeButton(Strings.BtnDownloads, icon: HeaderIconKind.Folder);
+        openDirBtn.Margin = new Padding(0, 0, 12, 6);
         openDirBtn.Click += (_, _) => OpenDownloads();
 
-        var refreshBtn = Theme.MakeButton(Strings.BtnRefresh);
-        refreshBtn.Margin = new Padding(0, 0, 12, 6);
-        refreshBtn.Click += async (_, _) => await ManualRefreshAsync();
-
         _pinCard.Margin = new Padding(0, 0, 0, 6);
-        actions.Controls.AddRange(new Control[] { sendBtn, pairBtn, connectBtn, openDirBtn, refreshBtn, _pinCard });
+        actions.Controls.AddRange(new Control[] { sendBtn, pairBtn, connectBtn, openDirBtn, _pinCard });
         layout.Controls.Add(actions, 0, 0);
         layout.SetColumnSpan(actions, 2);
 
@@ -540,7 +546,7 @@ public sealed class MainForm : Form
             Text = Strings.SectionGeneral,
             AutoSize = true,
             Font = new Font("Segoe UI Semibold", 10.5f),
-            ForeColor = Theme.AccentCyan,
+            ForeColor = Theme.Text,
             Margin = new Padding(0, 0, 0, 10)
         };
         genGrid.Controls.Add(genTitle, 0, 0);
@@ -555,7 +561,7 @@ public sealed class MainForm : Form
         dirRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         dirRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         _dirBox.Margin = new Padding(0, 4, 10, 0);
-        var browseBtn = Theme.MakeButton(Strings.BtnBrowse, minWidth: 96);
+        var browseBtn = Theme.MakeButton(Strings.BtnBrowse, onCard: true, icon: HeaderIconKind.Folder, minWidth: 112);
         browseBtn.Click += (_, _) =>
         {
             using var dlg = new FolderBrowserDialog { SelectedPath = _dirBox.Text };
@@ -579,7 +585,7 @@ public sealed class MainForm : Form
             Text = Strings.SectionAppearance,
             AutoSize = true,
             Font = new Font("Segoe UI Semibold", 10.5f),
-            ForeColor = Theme.AccentCyan,
+            ForeColor = Theme.Text,
             Margin = new Padding(0, 0, 0, 10)
         };
         appGrid.Controls.Add(appTitle, 0, 0);
@@ -589,7 +595,8 @@ public sealed class MainForm : Form
         var langFlow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, BackColor = Theme.Surface };
         foreach (var (key, label) in new[] { ("system", Strings.OptionSystem), ("en", "English"), ("ru", "Русский") })
         {
-            var b = Theme.MakeButton(label, softSelected: _selectedLang == key, minWidth: 108);
+            var b = Theme.MakeButton(label, softSelected: _selectedLang == key, onCard: true, minWidth: 108);
+            b.Height = 38;
             b.Margin = new Padding(0, 0, 8, 4);
             b.Click += (_, _) => { _selectedLang = key; RefreshPillSelection(_langButtons, key); };
             _langButtons.Add((key, b));
@@ -601,7 +608,8 @@ public sealed class MainForm : Form
         var themeFlow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, BackColor = Theme.Surface };
         foreach (var (key, label) in new[] { ("system", Strings.OptionThemeSystem), ("light", Strings.OptionThemeLight), ("dark", Strings.OptionThemeDark) })
         {
-            var b = Theme.MakeButton(label, softSelected: _selectedTheme == key, minWidth: 108);
+            var b = Theme.MakeButton(label, softSelected: _selectedTheme == key, onCard: true, minWidth: 108);
+            b.Height = 38;
             b.Margin = new Padding(0, 0, 8, 4);
             b.Click += (_, _) => { _selectedTheme = key; RefreshPillSelection(_themeButtons, key); };
             _themeButtons.Add((key, b));
@@ -619,7 +627,7 @@ public sealed class MainForm : Form
             Text = Strings.SectionIntegration,
             AutoSize = true,
             Font = new Font("Segoe UI Semibold", 10.5f),
-            ForeColor = Theme.AccentCyan,
+            ForeColor = Theme.Text,
             Margin = new Padding(0, 0, 0, 8)
         });
         _contextMenuChk = new CheckBox { Text = Strings.SettingContextMenu, AutoSize = true, MaximumSize = new Size(680, 0), Font = new Font("Segoe UI", 9.5f), ForeColor = Theme.Text, Checked = ExplorerIntegration.IsContextMenuRegistered(), Margin = new Padding(0, 2, 0, 6) };
@@ -641,7 +649,7 @@ public sealed class MainForm : Form
             Text = Strings.SectionUpdates,
             AutoSize = true,
             Font = new Font("Segoe UI Semibold", 10.5f),
-            ForeColor = Theme.AccentCyan,
+            ForeColor = Theme.Text,
             Margin = new Padding(0, 0, 12, 10)
         }, 0, 0);
         updGrid.Controls.Add(new Label
@@ -660,6 +668,7 @@ public sealed class MainForm : Form
             _downloadingUpdate ? Strings.UpdateDownloading(0)
                 : _availableUpdate != null ? Strings.UpdateAvailable(_availableUpdate.LatestTag) : "",
             success: true,
+            icon: HeaderIconKind.Download,
             minWidth: 220);
         _updateBtn.Dock = DockStyle.Fill;
         _updateBtn.Height = 40;
@@ -672,7 +681,7 @@ public sealed class MainForm : Form
         updRow++;
 
         updGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        _checkUpdateBtn = Theme.MakeButton(_checkingUpdates ? Strings.CheckingUpdates : Strings.CheckUpdates, minWidth: 200);
+        _checkUpdateBtn = Theme.MakeButton(_checkingUpdates ? Strings.CheckingUpdates : Strings.CheckUpdates, onCard: true, icon: HeaderIconKind.Refresh, minWidth: 200);
         _checkUpdateBtn.Dock = DockStyle.Fill;
         _checkUpdateBtn.Height = 40;
         _checkUpdateBtn.Enabled = !_checkingUpdates;
@@ -699,7 +708,7 @@ public sealed class MainForm : Form
 
         // --- Save Bar ---
         var saveRow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, BackColor = Theme.Bg, Margin = new Padding(0, 0, 0, 8) };
-        var saveBtn = Theme.MakeButton(Strings.BtnSaveSettings, primary: true, minWidth: 190);
+        var saveBtn = Theme.MakeButton(Strings.BtnSaveSettings, primary: true, icon: HeaderIconKind.Check, minWidth: 190);
         saveBtn.Click += (_, _) => SaveSettings();
         _settingsSavedLabel = new Label { AutoSize = true, Font = new Font("Segoe UI Semibold", 9.5f), ForeColor = Theme.Success, Text = "", Margin = new Padding(14, 9, 0, 0) };
         saveRow.Controls.Add(saveBtn);
@@ -714,7 +723,7 @@ public sealed class MainForm : Form
         foreach (var (key, btn) in items)
         {
             bool active = string.Equals(key, selectedKey, StringComparison.OrdinalIgnoreCase);
-            btn.BaseColor = active ? Theme.SoftSelectedBg : Theme.Surface;
+            btn.BaseColor = active ? Theme.SoftSelectedBg : Theme.SurfaceAlt;
             btn.HoverColor = active ? Theme.SoftSelectedHover : Theme.ButtonHover;
             btn.BorderColor = active ? Theme.SoftSelectedBorder : Theme.Border;
             btn.BorderThickness = active ? 1.5f : 1f;
