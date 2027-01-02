@@ -32,25 +32,26 @@ public static class Strings
     public static string BtnRefresh => _isRu ? "Обновить" : "Refresh";
     public static string BtnRemoveSelected => _isRu ? "Удалить выбранное" : "Remove selected";
     public static string BtnBrowse => _isRu ? "Обзор..." : "Browse...";
-    public static string BtnSaveSettings => _isRu ? "Сохранить настройки" : "Save settings";
-    public static string BtnSaved => _isRu ? "✓ Сохранено" : "✓ Saved";
+    public static string BtnBack => _isRu ? "Назад" : "Back";
+    public static string BtnSaveSettings => _isRu ? "Сохранить" : "Save";
+    public static string BtnSaved => _isRu ? "Сохранено" : "Saved";
     public static string BtnNext => _isRu ? "Далее" : "Next";
     public static string BtnPair => _isRu ? "Сопрячь" : "Pair";
     public static string BtnSend => _isRu ? "Отправить" : "Send";
     public static string BtnClose => _isRu ? "Закрыть" : "Close";
     public static string BtnOpen => _isRu ? "Открыть QuickBeam" : "Open QuickBeam";
     public static string UpdateAvailable(string ver) => _isRu
-        ? $"⬇ Доступно обновление: {ver}"
-        : $"⬇ Update available: {ver}";
+        ? $"Доступно обновление: {ver}"
+        : $"Update available: {ver}";
     public static string UpdateDownloading(int pct) => _isRu
-        ? $"⏳ Скачивание обновления... {pct}%"
-        : $"⏳ Downloading update... {pct}%";
+        ? $"Скачивание... {pct}%"
+        : $"Downloading... {pct}%";
     public static string UpdateFailed(string msg) => _isRu
         ? $"Не удалось скачать обновление:\n{msg}"
         : $"Failed to download update:\n{msg}";
     public static string CheckUpdates => _isRu ? "Проверить обновления" : "Check for updates";
     public static string CheckingUpdates => _isRu ? "Проверка..." : "Checking...";
-    public static string UpToDate(string ver) => _isRu ? $"✓ Установлена последняя версия ({ver})" : $"✓ You have the latest version ({ver})";
+    public static string UpToDate(string ver) => _isRu ? $"Установлена последняя версия ({ver})" : $"You have the latest version ({ver})";
     public static string SectionGeneral => _isRu ? "Сеть и файлы" : "Network & Files";
     public static string SectionAppearance => _isRu ? "Внешний вид и язык" : "Appearance & Language";
     public static string SectionIntegration => _isRu ? "Интеграция с Windows" : "Windows Integration";
@@ -83,12 +84,12 @@ public static class Strings
         ? $"IP: {ips}  (порт {port})"
         : $"IP: {ips}  (port {port})";
 
-    public static string SettingName => _isRu ? "Имя этого ПК:" : "Device name:";
-    public static string SettingDir => _isRu ? "Папка загрузок:" : "Download folder:";
-    public static string SettingRelay => _isRu ? "Relay URL (WAN):" : "Relay URL (WAN):";
+    public static string SettingName => _isRu ? "Имя устройства" : "Device name";
+    public static string SettingDir => _isRu ? "Папка загрузок" : "Download folder";
+    public static string SettingRelay => _isRu ? "Relay URL (WAN)" : "Relay URL (WAN)";
     public static string SettingRelayPlaceholder => _isRu ? "ws://ip:45680/ws (необязательно)" : "ws://ip:45680/ws (optional)";
-    public static string SettingLanguage => _isRu ? "Язык:" : "Language:";
-    public static string SettingTheme => _isRu ? "Тема:" : "Theme:";
+    public static string SettingLanguage => _isRu ? "Язык" : "Language";
+    public static string SettingTheme => _isRu ? "Тема" : "Theme";
     public static string SettingContextMenu => _isRu
         ? "Добавить «Отправить файл через QuickBeam» в меню Проводника"
         : "Add \"Send file via QuickBeam\" to Explorer context menu";
@@ -136,7 +137,7 @@ public static class Strings
     public static string SendNoPaired => _isRu
         ? "Нет сопряжённых устройств. Сначала выполните сопряжение (PIN)."
         : "No paired devices yet. Pair with PIN first.";
-    public static string SendDone => _isRu ? "✓ Готово! Файл(ы) успешно отправлены." : "✓ Done! File(s) sent successfully.";
+    public static string SendDone => _isRu ? "Готово! Файл(ы) успешно отправлены." : "Done! File(s) sent successfully.";
     public static string SendCanceled => _isRu ? "Отправка отменена." : "Transfer canceled.";
     public static string SendError => _isRu ? "Ошибка отправки." : "Send failed.";
     public static string SendPickWarning => _isRu ? "Выберите сопряжённое устройство из списка." : "Select a paired device from the list.";

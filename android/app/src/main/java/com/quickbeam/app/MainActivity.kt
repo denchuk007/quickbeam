@@ -22,6 +22,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -55,6 +56,8 @@ class MainActivity : AppCompatActivity() {
     private var cFocusRing = 0
     private var cFocusFill = 0
     private var cSuccess = 0
+    private val cSuccessBtn = Color.parseColor("#059669")
+    private val cSuccessBtnFocus = Color.parseColor("#10B981")
     private var cWarning = 0
     private var cDanger = 0
     private var cDangerText = 0
@@ -71,20 +74,24 @@ class MainActivity : AppCompatActivity() {
     private lateinit var relayText: TextView
     private lateinit var pinCard: LinearLayout
     private lateinit var pinText: TextView
-    private lateinit var updateBtn: Button
+    private var settingsBadgeView: View? = null
     private lateinit var discoveredContainer: LinearLayout
     private lateinit var pairedContainer: LinearLayout
     private var pendingShareUris: List<Uri> = emptyList()
     private var availableUpdate: UpdateInfo? = null
     private var downloadingUpdate = false
+    private var isCheckingUpdates = false
     private var lastUpdateCheckMs = 0L
     private var showingSettings = false
     private var settingsDialog: Dialog? = null
     private var updateStatusText = ""
+    private var updateStatusIsError = false
     private var draftLang = "system"
     private var draftTheme = "system"
     private var draftName = ""
     private var draftRelay = ""
+    private var settingsUpdateBtnSlot: LinearLayout? = null
+    private var settingsUpdateBtn: Button? = null
     private var settingsUpdateStatusView: TextView? = null
     private var settingsCheckBtn: Button? = null
 
@@ -285,27 +292,13 @@ class MainActivity : AppCompatActivity() {
         })
         header.addView(titleCol, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
 
-        header.addView(makeIconButton(R.drawable.ic_settings, str.settingsTitle, danger = false) {
+        header.addView(makeIconButtonWithBadge(R.drawable.ic_settings, str.settingsTitle, showBadge = availableUpdate != null) {
             showSettingsDialog()
         }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(8) })
         header.addView(makeIconButton(R.drawable.ic_power, str.exit, danger = true) {
             exitAppCompletely()
         }, LinearLayout.LayoutParams(dp(40), dp(40)))
         root.addView(header)
-
-        // --- Update Banner Button ---
-        updateBtn = makeButton(
-            if (downloadingUpdate) str.updateDownloading(0)
-            else availableUpdate?.let { str.updateAvailable(it.latestTag) } ?: "",
-            primary = false,
-            success = true
-        ) {
-            startInAppUpdate()
-        }.apply {
-            visibility = if (availableUpdate != null) View.VISIBLE else View.GONE
-            isEnabled = !downloadingUpdate
-        }
-        root.addView(updateBtn, LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { bottomMargin = dp(12) })
 
         // --- Reusable controls/cards ---
         val statusCard = LinearLayout(this).apply {
@@ -419,14 +412,21 @@ class MainActivity : AppCompatActivity() {
                 text = title
                 textSize = 14f
                 typeface = tfMedium
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
                 setTextColor(if (showingSettings) cCyan else cText)
-            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            hdr.addView(TextView(context).apply {
-                text = hint
-                textSize = 12f
-                typeface = tfRegular
-                setTextColor(cMuted)
-            })
+            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
+            if (hint.isNotEmpty()) {
+                hdr.addView(TextView(context).apply {
+                    text = hint
+                    textSize = 12f
+                    typeface = tfRegular
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    gravity = Gravity.END
+                    setTextColor(cMuted)
+                })
+            }
             addView(hdr)
         }
 
@@ -450,6 +450,30 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { onClick() }
         }
 
+    private fun makeIconButtonWithBadge(
+        iconRes: Int,
+        desc: String,
+        showBadge: Boolean,
+        onClick: () -> Unit
+    ): FrameLayout = FrameLayout(this).apply {
+        val btn = makeIconButton(iconRes, desc, danger = false, onClick = onClick)
+        addView(btn, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        val dot = View(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(cSuccess)
+                setStroke((resources.displayMetrics.density * 1.5f).toInt().coerceAtLeast(1), cSurface)
+            }
+            visibility = if (showBadge) View.VISIBLE else View.GONE
+        }
+        settingsBadgeView = dot
+        addView(dot, FrameLayout.LayoutParams(dp(9), dp(9)).apply {
+            gravity = Gravity.TOP or Gravity.END
+            topMargin = dp(5)
+            marginEnd = dp(5)
+        })
+    }
+
     private fun makeButton(
         label: String,
         primary: Boolean,
@@ -469,6 +493,7 @@ class MainActivity : AppCompatActivity() {
             minimumHeight = dp(if (compact) 40 else 44)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER
             textSize = if (compact) 15f else 13f
             typeface = tfMedium
             includeFontPadding = false
@@ -482,7 +507,7 @@ class MainActivity : AppCompatActivity() {
             )
             val normalFill = when {
                 primary -> cPrimary
-                success -> cSuccess
+                success -> cSuccessBtn
                 softSelected -> cSoftBg
                 else -> cSurface
             }
@@ -494,7 +519,7 @@ class MainActivity : AppCompatActivity() {
             val normalStrokeDp = if (softSelected) 1.5f else 1f
             val focusedFill = when {
                 primary -> cPrimaryFocus
-                success -> Color.parseColor("#10B981")
+                success -> cSuccessBtnFocus
                 softSelected -> cSoftFocusBg
                 else -> cFocusFill
             }
@@ -518,8 +543,8 @@ class MainActivity : AppCompatActivity() {
                     }
                 )
             }
-            val padH = if (compact) 0 else dp(10)
-            val padV = dp(8)
+            val padH = if (compact) dp(4) else dp(6)
+            val padV = dp(6)
             setPadding(padH, padV, padH, padV)
             attachFocusZoom(this)
             setOnClickListener { onClick() }
@@ -587,30 +612,58 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(8), dp(14), dp(8), dp(14))
         }
 
+    private fun dialogBuilder(): AlertDialog.Builder =
+        AlertDialog.Builder(this, if (isDark) R.style.Theme_QuickBeam_Dialog else R.style.Theme_QuickBeam_Dialog_Light)
+
+    private fun refreshSettingsUpdateSlot() {
+        val slot = settingsUpdateBtnSlot ?: return
+        slot.removeAllViews()
+        settingsUpdateBtn = null
+        val info = availableUpdate ?: return
+        val btn = makeButton(
+            if (downloadingUpdate) str.updateDownloading(0) else str.updateAvailable(info.latestTag),
+            primary = false,
+            success = true
+        ) { startInAppUpdate() }.apply {
+            isEnabled = !downloadingUpdate
+        }
+        settingsUpdateBtn = btn
+        slot.addView(btn, LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { bottomMargin = dp(8) })
+    }
+
     private fun checkForUpdates(force: Boolean = false, showUpToDate: Boolean = false) {
         val now = System.currentTimeMillis()
         if (!force && now - lastUpdateCheckMs < 15 * 60 * 1000L) return
+        if (isCheckingUpdates) return
+        isCheckingUpdates = true
         lastUpdateCheckMs = now
         if (showUpToDate) {
             runOnUiThread {
+                settingsCheckBtn?.isEnabled = false
                 settingsCheckBtn?.text = str.checkingUpdates
                 settingsUpdateStatusView?.text = ""
+                updateStatusIsError = false
             }
         }
         bg.execute {
             val info = UpdateChecker.check(applicationContext)
             runOnUiThread {
+                isCheckingUpdates = false
+                settingsCheckBtn?.isEnabled = true
                 settingsCheckBtn?.text = str.checkUpdates
                 if (info != null) {
                     availableUpdate = info
-                    updateStatusText = str.updateAvailable(info.latestTag)
-                    if (!downloadingUpdate && ::updateBtn.isInitialized) {
-                        updateBtn.text = str.updateAvailable(info.latestTag)
-                        updateBtn.visibility = View.VISIBLE
+                    updateStatusText = ""
+                    updateStatusIsError = false
+                    settingsBadgeView?.visibility = View.VISIBLE
+                    if (showingSettings) {
+                        refreshSettingsUpdateSlot()
                     }
                     settingsUpdateStatusView?.text = updateStatusText
                 } else if (showUpToDate) {
                     updateStatusText = str.upToDate(UpdateChecker.getCurrentVersion(this@MainActivity))
+                    updateStatusIsError = false
+                    settingsUpdateStatusView?.setTextColor(cSuccess)
                     settingsUpdateStatusView?.text = updateStatusText
                 }
             }
@@ -625,18 +678,22 @@ class MainActivity : AppCompatActivity() {
             return
         }
         downloadingUpdate = true
-        updateBtn.isEnabled = false
-        updateBtn.text = str.updateDownloading(0)
+        settingsUpdateBtn?.isEnabled = false
+        settingsUpdateBtn?.text = str.updateDownloading(0)
         bg.execute {
             try {
                 val apk = UpdateChecker.downloadApk(applicationContext, info) { pct ->
-                    runOnUiThread { updateBtn.text = str.updateDownloading(pct) }
+                    runOnUiThread { settingsUpdateBtn?.text = str.updateDownloading(pct) }
                 }
                 runOnUiThread {
                     downloadingUpdate = false
-                    updateBtn.isEnabled = true
-                    updateBtn.text = str.updateAvailable(info.latestTag)
+                    settingsUpdateBtn?.isEnabled = true
+                    settingsUpdateBtn?.text = str.updateAvailable(info.latestTag)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+                        updateStatusText = str.updateInstallPerm
+                        updateStatusIsError = true
+                        settingsUpdateStatusView?.setTextColor(cDangerText)
+                        settingsUpdateStatusView?.text = updateStatusText
                         toast(str.updateInstallPerm)
                     }
                     UpdateChecker.installApk(this@MainActivity, apk)
@@ -644,8 +701,12 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     downloadingUpdate = false
-                    updateBtn.isEnabled = true
-                    updateBtn.text = str.updateAvailable(info.latestTag)
+                    settingsUpdateBtn?.isEnabled = true
+                    settingsUpdateBtn?.text = str.updateAvailable(info.latestTag)
+                    updateStatusText = str.errorPrefix(e.message)
+                    updateStatusIsError = true
+                    settingsUpdateStatusView?.setTextColor(cDangerText)
+                    settingsUpdateStatusView?.text = updateStatusText
                     toast(str.errorPrefix(e.message))
                 }
             }
@@ -729,7 +790,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     },
                     onLongClick = {
-                        AlertDialog.Builder(this)
+                        dialogBuilder()
                             .setTitle(str.removeTitle)
                             .setMessage(peer.name)
                             .setPositiveButton(str.remove) { _, _ ->
@@ -794,7 +855,7 @@ class MainActivity : AppCompatActivity() {
         val input = styledEditText("192.168.1.10:45679")
         wrap.addView(input)
 
-        AlertDialog.Builder(this)
+        dialogBuilder()
             .setTitle(str.pairIpTitle)
             .setView(wrap)
             .setPositiveButton(str.next) { _, _ ->
@@ -820,7 +881,7 @@ class MainActivity : AppCompatActivity() {
         }
         wrap.addView(input)
 
-        AlertDialog.Builder(this)
+        dialogBuilder()
             .setTitle(str.pinFrom(host))
             .setView(wrap)
             .setPositiveButton(str.pair) { _, _ ->
@@ -868,6 +929,10 @@ class MainActivity : AppCompatActivity() {
             setOnDismissListener {
                 showingSettings = false
                 settingsDialog = null
+                settingsUpdateBtnSlot = null
+                settingsUpdateBtn = null
+                settingsUpdateStatusView = null
+                settingsCheckBtn = null
             }
             window?.apply {
                 setLayout(MATCH_PARENT, MATCH_PARENT)
@@ -978,23 +1043,22 @@ class MainActivity : AppCompatActivity() {
         // Card 3: Updates & About
         val curVer = UpdateChecker.getCurrentVersion(this)
         val updCard = makeSectionCard(str.sectionUpdates, str.versionLabel(curVer))
-        if (availableUpdate != null) {
-            updateBtn = makeButton(
-                if (downloadingUpdate) str.updateDownloading(0) else str.updateAvailable(availableUpdate!!.latestTag),
-                primary = false,
-                success = true
-            ) { startInAppUpdate() }
-            updCard.addView(updateBtn, LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { bottomMargin = dp(8) })
-        }
-        val checkBtn = makeButton(str.checkUpdates, primary = false) {
+        val btnSlot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        settingsUpdateBtnSlot = btnSlot
+        updCard.addView(btnSlot, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        refreshSettingsUpdateSlot()
+        val checkBtn = makeButton(if (isCheckingUpdates) str.checkingUpdates else str.checkUpdates, primary = false) {
             checkForUpdates(force = true, showUpToDate = true)
+        }.apply {
+            isEnabled = !isCheckingUpdates
         }
         settingsCheckBtn = checkBtn
         updCard.addView(checkBtn, LinearLayout.LayoutParams(MATCH_PARENT, dp(44)))
         val statusTv = TextView(this).apply {
             text = updateStatusText
-            textSize = 12.5f
-            setTextColor(cSuccess)
+            textSize = 12f
+            typeface = tfRegular
+            setTextColor(if (updateStatusIsError) cDangerText else cSuccess)
             setPadding(0, dp(8), 0, 0)
         }
         settingsUpdateStatusView = statusTv
@@ -1061,7 +1125,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val names = peers.map { "${it.name} (${it.platform})" }.toTypedArray()
-        AlertDialog.Builder(this)
+        dialogBuilder()
             .setTitle(str.sendToTitle(uris.size))
             .setItems(names) { _, which ->
                 sendUrisToPeer(peers[which], uris)
@@ -1089,7 +1153,7 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread { toast(str.sentDone(uris.size)) }
             } catch (e: Exception) {
                 runOnUiThread {
-                    AlertDialog.Builder(this)
+                    dialogBuilder()
                         .setTitle(str.sendErrorTitle)
                         .setMessage(e.message ?: e.javaClass.simpleName)
                         .setPositiveButton("OK", null)

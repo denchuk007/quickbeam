@@ -24,9 +24,9 @@ class QbStrings(private val isRu: Boolean) {
     val relayReconnecting get() = if (isRu) "● Relay: переподключение..." else "● Relay: reconnecting..."
 
     val cardDiscovered get() = if (isRu) "Найдены в сети" else "Discovered on network"
-    val cardDiscoveredHint get() = if (isRu) "нажмите для сопряжения" else "tap to pair"
+    val cardDiscoveredHint get() = if (isRu) "нажмите для пары" else "tap to pair"
     val cardPaired get() = if (isRu) "Сопряжённые устройства" else "Paired devices"
-    val cardPairedHint get() = if (isRu) "удержание — удалить" else "hold to remove"
+    val cardPairedHint get() = if (isRu) "зажать — удалить" else "hold to remove"
     val emptyDiscovered get() = if (isRu) "Поиск устройств в локальной сети..." else "Searching local network..."
     val emptyPaired get() = if (isRu)
         "Пока нет сопряжённых устройств.\nНажмите «Показать PIN» или выберите устройство выше."
@@ -83,15 +83,15 @@ class QbStrings(private val isRu: Boolean) {
     else
         "Device not found on network and Relay is disconnected"
 
-    fun updateAvailable(tag: String) = if (isRu) "Обновление доступно: $tag" else "Update available: $tag"
+    fun updateAvailable(tag: String) = if (isRu) "Доступно обновление: $tag" else "Update available: $tag"
     fun updateDownloading(pct: Int) = if (isRu) "Скачивание... $pct%" else "Downloading... $pct%"
     val updateInstallPerm get() = if (isRu)
-        "Разрешите установку обновлений из QuickBeam и нажмите кнопку снова"
+        "Разрешите установку обновлений и нажмите кнопку снова"
     else
-        "Allow installing updates from QuickBeam, then tap again"
+        "Allow installing updates, then tap again"
     val checkUpdates get() = if (isRu) "Проверить обновления" else "Check for updates"
     val checkingUpdates get() = if (isRu) "Проверка..." else "Checking..."
-    fun upToDate(ver: String) = if (isRu) "Последняя версия установлена (v$ver)" else "You have the latest version (v$ver)"
+    fun upToDate(ver: String) = if (isRu) "Установлена последняя версия (v$ver)" else "You have the latest version (v$ver)"
     val sectionGeneral get() = if (isRu) "Сеть и устройство" else "Network & Device"
     val sectionAppearance get() = if (isRu) "Внешний вид и язык" else "Appearance & Language"
     val sectionUpdates get() = if (isRu) "Обновления и о программе" else "Updates & About"

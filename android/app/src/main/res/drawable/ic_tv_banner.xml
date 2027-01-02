@@ -19,14 +19,14 @@
             </gradient>
         </aapt:attr>
     </path>
-    <!-- Accent icon badge -->
-    <path android:pathData="M134,36 h52 a14,14 0 0 1 14,14 v52 a14,14 0 0 1 -14,14 h-52 a14,14 0 0 1 -14,-14 v-52 a14,14 0 0 1 14,-14 z">
+    <!-- Accent icon badge (centered vertically at y=50..130) -->
+    <path android:pathData="M134,50 h52 a14,14 0 0 1 14,14 v52 a14,14 0 0 1 -14,14 h-52 a14,14 0 0 1 -14,-14 v-52 a14,14 0 0 1 14,-14 z">
         <aapt:attr name="android:fillColor">
             <gradient
                 android:startX="120"
-                android:startY="36"
+                android:startY="50"
                 android:endX="200"
-                android:endY="116"
+                android:endY="130"
                 android:type="linear">
                 <item android:color="#2563EB" android:offset="0.0" />
                 <item android:color="#06B6D4" android:offset="1.0" />
@@ -35,7 +35,7 @@
     </path>
     <!-- Bidirectional arrows -->
     <path
-        android:pathData="M138,67 L178,67 M167,56 L180,67 L167,78 M182,86 L142,86 M153,75 L140,86 L153,97"
+        android:pathData="M138,81 L178,81 M167,70 L180,81 L167,92 M182,100 L142,100 M153,89 L140,100 L153,111"
         android:strokeColor="#FFFFFF"
         android:strokeWidth="5.5"
         android:strokeLineCap="round"

@@ -18,4 +18,11 @@
         <item name="android:textColorSecondary">@color/qb_text_muted</item>
         <item name="colorAccent">@color/qb_cyan</item>
     </style>
+
+    <style name="Theme.QuickBeam.Dialog.Light" parent="Theme.AppCompat.Light.Dialog.Alert">
+        <item name="android:background">#FFFFFF</item>
+        <item name="android:textColorPrimary">#0F172A</item>
+        <item name="android:textColorSecondary">#475569</item>
+        <item name="colorAccent">#0284C7</item>
+    </style>
 </resources>

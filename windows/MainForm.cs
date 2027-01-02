@@ -25,9 +25,8 @@ public sealed class MainForm : Form
 
     private Panel _devicesPage = null!;
     private Panel _settingsPage = null!;
-    private RoundedButton _tabDevicesBtn = null!;
-    private RoundedButton _tabSettingsBtn = null!;
-    private RoundedButton _updateBtn = null!;
+    private IconSquareButton _settingsBtn = null!;
+    private RoundedButton? _updateBtn;
     private ListBox _discoveredList = null!;
     private ListBox _pairedList = null!;
     private TextBox _logBox = null!;
@@ -40,6 +39,7 @@ public sealed class MainForm : Form
     private readonly System.Windows.Forms.Timer _updateTimer = new() { Interval = 6 * 60 * 60 * 1000 };
     private DateTime _lastUpdateCheckUtc = DateTime.MinValue;
     private string _updateStatusText = "";
+    private bool _updateStatusIsError;
     private string _selectedLang = "system";
     private string _selectedTheme = "system";
     private bool _checkingUpdates;
@@ -244,15 +244,14 @@ public sealed class MainForm : Form
         {
             Dock = DockStyle.Fill,
             BackColor = Theme.Bg,
-            RowCount = 3,
+            RowCount = 2,
             ColumnCount = 1,
             Padding = new Padding(18, 14, 18, 16)
         };
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Header
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize)); // Optional Update banner
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        // --- Header ---
+        // --- Header (unified with QuickBeam Android, TV Cast, TV Keyboard) ---
         var header = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -266,41 +265,68 @@ public sealed class MainForm : Form
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
-        header.Controls.Add(new PictureBox
-        {
-            Image = _appIcon.ToBitmap(),
-            SizeMode = PictureBoxSizeMode.Zoom,
-            Size = new Size(40, 40),
-            Margin = new Padding(0, 2, 10, 0),
-            BackColor = Color.Transparent
-        }, 0, 0);
-
-        var titleStack = new FlowLayoutPanel
-        {
-            FlowDirection = FlowDirection.TopDown,
-            AutoSize = true,
-            WrapContents = false,
-            Margin = new Padding(0),
-            BackColor = Color.Transparent
-        };
-        titleStack.Controls.Add(new Label
-        {
-            Text = Strings.AppTitle,
-            AutoSize = true,
-            Font = new Font("Segoe UI Semibold", 13.5f),
-            ForeColor = Theme.Text,
-            Margin = new Padding(0, -2, 0, 0)
-        });
-        titleStack.Controls.Add(_subtitleLabel);
-        header.Controls.Add(titleStack, 1, 0);
-
-        _tabDevicesBtn = Theme.MakeButton(Strings.TabDevices, softSelected: !_showingSettings, minWidth: 112);
-        _tabSettingsBtn = Theme.MakeButton(Strings.TabSettings, softSelected: _showingSettings, minWidth: 112);
-        var exitBtn = Theme.MakeButton("✕", danger: true, minWidth: 40);
-        exitBtn.Width = 40;
-        exitBtn.Font = new Font("Segoe UI", 10.5f, FontStyle.Regular);
         var tip = new ToolTip();
+        if (_showingSettings)
+        {
+            var backBtn = new IconSquareButton { IconKind = HeaderIconKind.Back, Margin = new Padding(0, 2, 10, 0) };
+            tip.SetToolTip(backBtn, Strings.BtnBack);
+            backBtn.Click += (_, _) => SwitchTab(false);
+            header.Controls.Add(backBtn, 0, 0);
+
+            header.Controls.Add(new Label
+            {
+                Text = Strings.TabSettings,
+                AutoSize = true,
+                Anchor = AnchorStyles.Left,
+                Font = new Font("Segoe UI Semibold", 13.5f),
+                ForeColor = Theme.Text,
+                Margin = new Padding(0, 6, 0, 0)
+            }, 1, 0);
+        }
+        else
+        {
+            header.Controls.Add(new PictureBox
+            {
+                Image = _appIcon.ToBitmap(),
+                SizeMode = PictureBoxSizeMode.Zoom,
+                Size = new Size(40, 40),
+                Margin = new Padding(0, 2, 10, 0),
+                BackColor = Color.Transparent
+            }, 0, 0);
+
+            var titleStack = new FlowLayoutPanel
+            {
+                FlowDirection = FlowDirection.TopDown,
+                AutoSize = true,
+                WrapContents = false,
+                Margin = new Padding(0),
+                BackColor = Color.Transparent
+            };
+            titleStack.Controls.Add(new Label
+            {
+                Text = Strings.AppTitle,
+                AutoSize = true,
+                Font = new Font("Segoe UI Semibold", 13.5f),
+                ForeColor = Theme.Text,
+                Margin = new Padding(0, -2, 0, 0)
+            });
+            titleStack.Controls.Add(_subtitleLabel);
+            header.Controls.Add(titleStack, 1, 0);
+        }
+
+        _settingsBtn = new IconSquareButton
+        {
+            IconKind = HeaderIconKind.Settings,
+            ShowBadge = _availableUpdate != null,
+            Visible = !_showingSettings,
+            Margin = new Padding(0, 0, 8, 0)
+        };
+        tip.SetToolTip(_settingsBtn, Strings.TabSettings);
+        _settingsBtn.Click += (_, _) => SwitchTab(true);
+
+        var exitBtn = new IconSquareButton { IconKind = HeaderIconKind.Power, Danger = true };
         tip.SetToolTip(exitBtn, Strings.BtnExit);
+        exitBtn.Click += (_, _) => ExitApp();
 
         var navPanel = new FlowLayoutPanel
         {
@@ -308,29 +334,13 @@ public sealed class MainForm : Form
             AutoSize = true,
             WrapContents = false,
             Anchor = AnchorStyles.Right,
-            Margin = new Padding(0, 4, 0, 0),
+            Margin = new Padding(0, 2, 0, 0),
             BackColor = Theme.Bg
         };
-        _tabDevicesBtn.Margin = new Padding(0, 0, 8, 0);
-        _tabDevicesBtn.Click += (_, _) => SwitchTab(false);
-        _tabSettingsBtn.Margin = new Padding(0, 0, 8, 0);
-        _tabSettingsBtn.Click += (_, _) => SwitchTab(true);
-        exitBtn.Click += (_, _) => ExitApp();
-        navPanel.Controls.AddRange(new Control[] { _tabDevicesBtn, _tabSettingsBtn, exitBtn });
+        navPanel.Controls.Add(_settingsBtn);
+        navPanel.Controls.Add(exitBtn);
         header.Controls.Add(navPanel, 2, 0);
         root.Controls.Add(header, 0, 0);
-
-        // --- Update banner button ---
-        _updateBtn = Theme.MakeButton(
-            _availableUpdate != null ? Strings.UpdateAvailable(_availableUpdate.LatestTag) : "",
-            success: true,
-            minWidth: 220);
-        _updateBtn.Dock = DockStyle.Fill;
-        _updateBtn.Height = 36;
-        _updateBtn.Visible = _availableUpdate != null;
-        _updateBtn.Margin = new Padding(0, 0, 0, 12);
-        _updateBtn.Click += async (_, _) => await DownloadAndInstallUpdateAsync();
-        root.Controls.Add(_updateBtn, 0, 1);
 
         // --- Pages ---
         var contentHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
@@ -338,7 +348,7 @@ public sealed class MainForm : Form
         BuildSettingsPage();
         contentHost.Controls.Add(_devicesPage);
         contentHost.Controls.Add(_settingsPage);
-        root.Controls.Add(contentHost, 0, 2);
+        root.Controls.Add(contentHost, 0, 1);
 
         Controls.Add(root);
 
@@ -362,23 +372,7 @@ public sealed class MainForm : Form
     private void SwitchTab(bool showSettings)
     {
         _showingSettings = showSettings;
-        _devicesPage.Visible = !showSettings;
-        _settingsPage.Visible = showSettings;
-
-        _tabDevicesBtn.BaseColor = !showSettings ? Theme.SoftSelectedBg : Theme.Surface;
-        _tabDevicesBtn.HoverColor = !showSettings ? Theme.SoftSelectedHover : Theme.ButtonHover;
-        _tabDevicesBtn.BorderColor = !showSettings ? Theme.SoftSelectedBorder : Theme.Border;
-        _tabDevicesBtn.BorderThickness = !showSettings ? 1.5f : 1f;
-        _tabDevicesBtn.ForeColor = !showSettings ? Theme.SoftSelectedText : Theme.Text;
-
-        _tabSettingsBtn.BaseColor = showSettings ? Theme.SoftSelectedBg : Theme.Surface;
-        _tabSettingsBtn.HoverColor = showSettings ? Theme.SoftSelectedHover : Theme.ButtonHover;
-        _tabSettingsBtn.BorderColor = showSettings ? Theme.SoftSelectedBorder : Theme.Border;
-        _tabSettingsBtn.BorderThickness = showSettings ? 1.5f : 1f;
-        _tabSettingsBtn.ForeColor = showSettings ? Theme.SoftSelectedText : Theme.Text;
-
-        _tabDevicesBtn.Invalidate();
-        _tabSettingsBtn.Invalidate();
+        RebuildUi();
     }
 
     private void BuildDevicesPage()
@@ -467,9 +461,7 @@ public sealed class MainForm : Form
         _pairedList.DrawItem += DrawPairedItem;
         pairedLayout.Controls.Add(_pairedList, 0, 1);
 
-        var rmBtn = Theme.MakeButton("🗑", danger: true, minWidth: 42);
-        rmBtn.Width = 42;
-        rmBtn.Font = new Font("Segoe UI Symbol", 10.5f);
+        var rmBtn = new IconSquareButton { IconKind = HeaderIconKind.Trash, Danger = true };
         new ToolTip().SetToolTip(rmBtn, Strings.BtnRemoveSelected);
         rmBtn.Anchor = AnchorStyles.Right;
         rmBtn.Margin = new Padding(0, 8, 0, 0);
@@ -630,39 +622,79 @@ public sealed class MainForm : Form
             ForeColor = Theme.AccentCyan,
             Margin = new Padding(0, 0, 0, 8)
         });
-        _contextMenuChk = new CheckBox { Text = Strings.SettingContextMenu, AutoSize = true, Font = new Font("Segoe UI", 9.5f), ForeColor = Theme.Text, Checked = ExplorerIntegration.IsContextMenuRegistered(), Margin = new Padding(0, 2, 0, 6) };
-        _autostartChk = new CheckBox { Text = Strings.SettingAutostart, AutoSize = true, Font = new Font("Segoe UI", 9.5f), ForeColor = Theme.Text, Checked = ExplorerIntegration.IsAutostartEnabled(), Margin = new Padding(0, 2, 0, 2) };
+        _contextMenuChk = new CheckBox { Text = Strings.SettingContextMenu, AutoSize = true, MaximumSize = new Size(680, 0), Font = new Font("Segoe UI", 9.5f), ForeColor = Theme.Text, Checked = ExplorerIntegration.IsContextMenuRegistered(), Margin = new Padding(0, 2, 0, 6) };
+        _autostartChk = new CheckBox { Text = Strings.SettingAutostart, AutoSize = true, MaximumSize = new Size(680, 0), Font = new Font("Segoe UI", 9.5f), ForeColor = Theme.Text, Checked = ExplorerIntegration.IsAutostartEnabled(), Margin = new Padding(0, 2, 0, 2) };
         intFlow.Controls.Add(_contextMenuChk);
         intFlow.Controls.Add(_autostartChk);
         intCard.Controls.Add(intFlow);
         stack.Controls.Add(intCard);
 
-        // --- Card 4: Updates & About ---
+        // --- Card 4: Updates & About (only place updates are displayed) ---
         var updCard = new RoundedCard { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(20, 16, 20, 16), Margin = new Padding(0, 0, 0, 14) };
-        var updFlow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, BackColor = Theme.Surface };
+        var updGrid = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, BackColor = Theme.Surface };
+        updGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        updGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        updGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var curVer = UpdateChecker.GetCurrentVersion().ToString(3);
-        updFlow.Controls.Add(new Label
+        updGrid.Controls.Add(new Label
         {
-            Text = $"{Strings.SectionUpdates}  •  {Strings.VersionLabel($"v{curVer}")}",
+            Text = Strings.SectionUpdates,
             AutoSize = true,
-            Font = new Font("Segoe UI Semibold", 10f),
-            ForeColor = Theme.Text,
-            Margin = new Padding(0, 8, 16, 4)
-        });
-        _checkUpdateBtn = Theme.MakeButton(Strings.CheckUpdates, minWidth: 165);
-        _checkUpdateBtn.Margin = new Padding(0, 0, 12, 4);
+            Font = new Font("Segoe UI Semibold", 10.5f),
+            ForeColor = Theme.AccentCyan,
+            Margin = new Padding(0, 0, 12, 10)
+        }, 0, 0);
+        updGrid.Controls.Add(new Label
+        {
+            Text = Strings.VersionLabel($"v{curVer}"),
+            AutoSize = true,
+            Font = new Font("Segoe UI", 9f),
+            ForeColor = Theme.TextMuted,
+            Anchor = AnchorStyles.Right,
+            Margin = new Padding(0, 2, 0, 10)
+        }, 1, 0);
+
+        int updRow = 1;
+        updGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        _updateBtn = Theme.MakeButton(
+            _downloadingUpdate ? Strings.UpdateDownloading(0)
+                : _availableUpdate != null ? Strings.UpdateAvailable(_availableUpdate.LatestTag) : "",
+            success: true,
+            minWidth: 220);
+        _updateBtn.Dock = DockStyle.Fill;
+        _updateBtn.Height = 40;
+        _updateBtn.Visible = _availableUpdate != null;
+        _updateBtn.Enabled = !_downloadingUpdate;
+        _updateBtn.Margin = new Padding(0, 0, 0, 8);
+        _updateBtn.Click += async (_, _) => await DownloadAndInstallUpdateAsync();
+        updGrid.Controls.Add(_updateBtn, 0, updRow);
+        updGrid.SetColumnSpan(_updateBtn, 2);
+        updRow++;
+
+        updGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        _checkUpdateBtn = Theme.MakeButton(_checkingUpdates ? Strings.CheckingUpdates : Strings.CheckUpdates, minWidth: 200);
+        _checkUpdateBtn.Dock = DockStyle.Fill;
+        _checkUpdateBtn.Height = 40;
+        _checkUpdateBtn.Enabled = !_checkingUpdates;
+        _checkUpdateBtn.Margin = new Padding(0, 0, 0, 4);
         _checkUpdateBtn.Click += async (_, _) => await CheckForUpdatesAsync(force: true, showUpToDate: true);
+        updGrid.Controls.Add(_checkUpdateBtn, 0, updRow);
+        updGrid.SetColumnSpan(_checkUpdateBtn, 2);
+        updRow++;
+
+        updGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         _updateStatusLabel = new Label
         {
             Text = _updateStatusText,
             AutoSize = true,
-            Font = new Font("Segoe UI Semibold", 9f),
-            ForeColor = Theme.Success,
-            Margin = new Padding(0, 9, 0, 4)
+            Font = new Font("Segoe UI", 9f),
+            ForeColor = _updateStatusIsError ? Theme.DangerText : Theme.Success,
+            Margin = new Padding(0, 4, 0, 0)
         };
-        updFlow.Controls.Add(_checkUpdateBtn);
-        updFlow.Controls.Add(_updateStatusLabel);
-        updCard.Controls.Add(updFlow);
+        updGrid.Controls.Add(_updateStatusLabel, 0, updRow);
+        updGrid.SetColumnSpan(_updateStatusLabel, 2);
+
+        updCard.Controls.Add(updGrid);
         stack.Controls.Add(updCard);
 
         // --- Save Bar ---
@@ -811,9 +843,15 @@ public sealed class MainForm : Form
             SafeUi(() =>
             {
                 if (_checkUpdateBtn != null && !_checkUpdateBtn.IsDisposed)
+                {
+                    _checkUpdateBtn.Enabled = false;
                     _checkUpdateBtn.Text = Strings.CheckingUpdates;
+                }
                 if (_updateStatusLabel != null && !_updateStatusLabel.IsDisposed)
+                {
+                    _updateStatusIsError = false;
                     _updateStatusLabel.Text = "";
+                }
             });
         }
 
@@ -823,13 +861,22 @@ public sealed class MainForm : Form
             SafeUi(() =>
             {
                 if (_checkUpdateBtn != null && !_checkUpdateBtn.IsDisposed)
+                {
+                    _checkUpdateBtn.Enabled = true;
                     _checkUpdateBtn.Text = Strings.CheckUpdates;
+                }
 
                 if (info != null)
                 {
                     _availableUpdate = info;
-                    _updateStatusText = Strings.UpdateAvailable(info.LatestTag);
-                    if (!_downloadingUpdate)
+                    _updateStatusText = "";
+                    _updateStatusIsError = false;
+                    if (_settingsBtn != null && !_settingsBtn.IsDisposed)
+                    {
+                        _settingsBtn.ShowBadge = true;
+                        _settingsBtn.Invalidate();
+                    }
+                    if (!_downloadingUpdate && _updateBtn != null && !_updateBtn.IsDisposed)
                     {
                         _updateBtn.Text = Strings.UpdateAvailable(info.LatestTag);
                         _updateBtn.Visible = true;
@@ -842,8 +889,12 @@ public sealed class MainForm : Form
                 {
                     var cur = $"v{UpdateChecker.GetCurrentVersion().ToString(3)}";
                     _updateStatusText = Strings.UpToDate(cur);
+                    _updateStatusIsError = false;
                     if (_updateStatusLabel != null && !_updateStatusLabel.IsDisposed)
+                    {
+                        _updateStatusLabel.ForeColor = Theme.Success;
                         _updateStatusLabel.Text = _updateStatusText;
+                    }
                 }
             });
         }
@@ -864,15 +915,21 @@ public sealed class MainForm : Form
         }
 
         _downloadingUpdate = true;
-        _updateBtn.Enabled = false;
-        _updateBtn.Text = Strings.UpdateDownloading(0);
+        if (_updateBtn != null && !_updateBtn.IsDisposed)
+        {
+            _updateBtn.Enabled = false;
+            _updateBtn.Text = Strings.UpdateDownloading(0);
+        }
         try
         {
             var path = await UpdateChecker.DownloadInstallerAsync(info, pct =>
                 SafeUi(() =>
                 {
-                    _updateBtn.Text = Strings.UpdateDownloading(pct);
-                    _updateBtn.Invalidate();
+                    if (_updateBtn != null && !_updateBtn.IsDisposed)
+                    {
+                        _updateBtn.Text = Strings.UpdateDownloading(pct);
+                        _updateBtn.Invalidate();
+                    }
                 }));
 
             Process.Start(new ProcessStartInfo(path, "/CLOSEAPPLICATIONS") { UseShellExecute = true });
@@ -883,9 +940,19 @@ public sealed class MainForm : Form
             _downloadingUpdate = false;
             SafeUi(() =>
             {
-                _updateBtn.Enabled = true;
-                _updateBtn.Text = Strings.UpdateAvailable(info.LatestTag);
-                _updateBtn.Invalidate();
+                if (_updateBtn != null && !_updateBtn.IsDisposed)
+                {
+                    _updateBtn.Enabled = true;
+                    _updateBtn.Text = Strings.UpdateAvailable(info.LatestTag);
+                    _updateBtn.Invalidate();
+                }
+                _updateStatusText = Strings.UpdateFailed(ex.Message);
+                _updateStatusIsError = true;
+                if (_updateStatusLabel != null && !_updateStatusLabel.IsDisposed)
+                {
+                    _updateStatusLabel.ForeColor = Theme.DangerText;
+                    _updateStatusLabel.Text = _updateStatusText;
+                }
                 MessageBox.Show(this, Strings.UpdateFailed(ex.Message), "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Error);
             });
         }
