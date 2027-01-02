@@ -84,6 +84,11 @@ class QbStrings(private val isRu: Boolean) {
         "Device not found on network and Relay is disconnected"
 
     fun updateAvailable(tag: String) = if (isRu) "⬇ Доступно обновление: $tag" else "⬇ Update available: $tag"
+    fun updateDownloading(pct: Int) = if (isRu) "⏳ Скачивание... $pct%" else "⏳ Downloading... $pct%"
+    val updateInstallPerm get() = if (isRu)
+        "Разрешите установку обновлений из QuickBeam и нажмите кнопку снова"
+    else
+        "Allow installing updates from QuickBeam, then tap again"
 
     companion object {
         fun resolve(preference: String): QbStrings {

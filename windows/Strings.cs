@@ -42,6 +42,12 @@ public static class Strings
     public static string UpdateAvailable(string ver) => _isRu
         ? $"⬇ Доступно обновление: {ver}"
         : $"⬇ Update available: {ver}";
+    public static string UpdateDownloading(int pct) => _isRu
+        ? $"⏳ Скачивание обновления... {pct}%"
+        : $"⏳ Downloading update... {pct}%";
+    public static string UpdateFailed(string msg) => _isRu
+        ? $"Не удалось скачать обновление:\n{msg}"
+        : $"Failed to download update:\n{msg}";
 
     public static string PinInactive => _isRu ? "PIN не активен" : "PIN inactive";
     public static string PinActive(string pin) => _isRu ? $"PIN: {pin}  •  3 мин" : $"PIN: {pin}  •  3 min";

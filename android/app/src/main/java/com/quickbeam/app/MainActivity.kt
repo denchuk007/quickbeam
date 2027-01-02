@@ -68,6 +68,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pairedContainer: LinearLayout
     private var pendingShareUris: List<Uri> = emptyList()
     private var availableUpdate: UpdateInfo? = null
+    private var downloadingUpdate = false
 
     private val pickFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) showSendPicker(uris)
@@ -256,15 +257,15 @@ class MainActivity : AppCompatActivity() {
 
         // --- Update Banner Button ---
         updateBtn = makeButton(
-            availableUpdate?.let { str.updateAvailable(it.latestTag) } ?: "",
+            if (downloadingUpdate) str.updateDownloading(0)
+            else availableUpdate?.let { str.updateAvailable(it.latestTag) } ?: "",
             primary = false,
             success = true
         ) {
-            availableUpdate?.let {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.downloadUrl)))
-            }
+            startInAppUpdate()
         }.apply {
             visibility = if (availableUpdate != null) View.VISIBLE else View.GONE
+            isEnabled = !downloadingUpdate
         }
         root.addView(updateBtn, LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { bottomMargin = dp(12) })
 
@@ -499,8 +500,45 @@ class MainActivity : AppCompatActivity() {
             val info = UpdateChecker.check(applicationContext) ?: return@execute
             runOnUiThread {
                 availableUpdate = info
-                updateBtn.text = str.updateAvailable(info.latestTag)
-                updateBtn.visibility = View.VISIBLE
+                if (!downloadingUpdate) {
+                    updateBtn.text = str.updateAvailable(info.latestTag)
+                    updateBtn.visibility = View.VISIBLE
+                }
+            }
+        }
+    }
+
+    private fun startInAppUpdate() {
+        val info = availableUpdate ?: return
+        if (downloadingUpdate) return
+        if (!info.downloadUrl.endsWith(".apk", ignoreCase = true)) {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl)))
+            return
+        }
+        downloadingUpdate = true
+        updateBtn.isEnabled = false
+        updateBtn.text = str.updateDownloading(0)
+        bg.execute {
+            try {
+                val apk = UpdateChecker.downloadApk(applicationContext, info) { pct ->
+                    runOnUiThread { updateBtn.text = str.updateDownloading(pct) }
+                }
+                runOnUiThread {
+                    downloadingUpdate = false
+                    updateBtn.isEnabled = true
+                    updateBtn.text = str.updateAvailable(info.latestTag)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+                        toast(str.updateInstallPerm)
+                    }
+                    UpdateChecker.installApk(this@MainActivity, apk)
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    downloadingUpdate = false
+                    updateBtn.isEnabled = true
+                    updateBtn.text = str.updateAvailable(info.latestTag)
+                    toast(str.errorPrefix(e.message))
+                }
             }
         }
     }

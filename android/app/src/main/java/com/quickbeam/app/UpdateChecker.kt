@@ -1,7 +1,14 @@
 package com.quickbeam.app
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -49,6 +56,80 @@ object UpdateChecker {
         } catch (_: Exception) {
             null
         }
+    }
+
+    /** Downloads APK directly into cache/updates/ and opens the system installer. */
+    fun downloadApk(context: Context, info: UpdateInfo, onProgress: (Int) -> Unit): File {
+        val dir = File(context.cacheDir, "updates").apply { mkdirs() }
+        val target = File(dir, "QuickBeam-${info.latestTag}.apk")
+        val temp = File(dir, "update.apk.part")
+
+        var url = URL(info.downloadUrl)
+        var conn: HttpURLConnection
+        var redirects = 0
+        while (true) {
+            conn = (url.openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = true
+                connectTimeout = 15_000
+                readTimeout = 60_000
+                setRequestProperty("User-Agent", "QuickBeam-Android-Updater")
+            }
+            val code = conn.responseCode
+            if (code in 301..308 && redirects < 6) {
+                val loc = conn.getHeaderField("Location") ?: break
+                conn.disconnect()
+                url = URL(loc)
+                redirects++
+                continue
+            }
+            if (code !in 200..299) {
+                throw IllegalStateException("HTTP $code")
+            }
+            break
+        }
+
+        val total = conn.contentLengthLong
+        conn.inputStream.use { input ->
+            FileOutputStream(temp).use { out ->
+                val buf = ByteArray(64 * 1024)
+                var readTotal = 0L
+                var lastPct = -1
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    out.write(buf, 0, n)
+                    readTotal += n
+                    if (total > 0) {
+                        val pct = ((readTotal * 100L) / total).toInt().coerceIn(0, 100)
+                        if (pct != lastPct) {
+                            lastPct = pct
+                            onProgress(pct)
+                        }
+                    }
+                }
+            }
+        }
+        conn.disconnect()
+        if (target.exists()) target.delete()
+        temp.renameTo(target)
+        return target
+    }
+
+    fun installApk(context: Context, apkFile: File) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+            val permIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                data = Uri.parse("package:${context.packageName}")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(permIntent)
+            return
+        }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
     }
 
     fun compareSemVer(a: String, b: String): Int {

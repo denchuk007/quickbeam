@@ -58,6 +58,44 @@ public static class UpdateChecker
         }
     }
 
+    public static async Task<string> DownloadInstallerAsync(
+        UpdateInfo info,
+        Action<int>? onProgress = null,
+        CancellationToken ct = default)
+    {
+        var destPath = Path.Combine(Path.GetTempPath(), $"QuickBeam-Setup-{info.LatestTag}.exe");
+        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("QuickBeam-Updater/1.0");
+        using var resp = await http.GetAsync(info.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct);
+        resp.EnsureSuccessStatusCode();
+
+        var total = resp.Content.Headers.ContentLength ?? -1L;
+        await using var input = await resp.Content.ReadAsStreamAsync(ct);
+        await using (var output = File.Create(destPath))
+        {
+            var buf = new byte[64 * 1024];
+            long readTotal = 0;
+            int lastPct = -1;
+            while (true)
+            {
+                int n = await input.ReadAsync(buf, ct);
+                if (n == 0) break;
+                await output.WriteAsync(buf.AsMemory(0, n), ct);
+                readTotal += n;
+                if (total > 0)
+                {
+                    int pct = (int)Math.Clamp(readTotal * 100L / total, 0, 100);
+                    if (pct != lastPct)
+                    {
+                        lastPct = pct;
+                        onProgress?.Invoke(pct);
+                    }
+                }
+            }
+        }
+        return destPath;
+    }
+
     public static Version? ParseVersion(string tag)
     {
         var clean = tag.Trim().TrimStart('v', 'V');

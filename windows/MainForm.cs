@@ -15,6 +15,7 @@ public sealed class MainForm : Form
 
     private readonly List<string> _logLines = new();
     private UpdateInfo? _availableUpdate;
+    private bool _downloadingUpdate;
     private string? _activePin;
     private bool _showingSettings;
     private bool _allowClose;
@@ -311,11 +312,7 @@ public sealed class MainForm : Form
         _updateBtn.Height = 36;
         _updateBtn.Visible = _availableUpdate != null;
         _updateBtn.Margin = new Padding(0, 0, 0, 12);
-        _updateBtn.Click += (_, _) =>
-        {
-            if (_availableUpdate != null)
-                Process.Start(new ProcessStartInfo(_availableUpdate.DownloadUrl) { UseShellExecute = true });
-        };
+        _updateBtn.Click += async (_, _) => await DownloadAndInstallUpdateAsync();
         root.Controls.Add(_updateBtn, 0, 1);
 
         // --- Pages ---
@@ -771,10 +768,51 @@ public sealed class MainForm : Form
         SafeUi(() =>
         {
             _availableUpdate = info;
-            _updateBtn.Text = Strings.UpdateAvailable(info.LatestTag);
-            _updateBtn.Visible = true;
-            _updateBtn.Invalidate();
+            if (!_downloadingUpdate)
+            {
+                _updateBtn.Text = Strings.UpdateAvailable(info.LatestTag);
+                _updateBtn.Visible = true;
+                _updateBtn.Invalidate();
+            }
         });
+    }
+
+    private async Task DownloadAndInstallUpdateAsync()
+    {
+        if (_availableUpdate == null || _downloadingUpdate) return;
+        var info = _availableUpdate;
+        if (!info.DownloadUrl.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            Process.Start(new ProcessStartInfo(info.ReleasePageUrl) { UseShellExecute = true });
+            return;
+        }
+
+        _downloadingUpdate = true;
+        _updateBtn.Enabled = false;
+        _updateBtn.Text = Strings.UpdateDownloading(0);
+        try
+        {
+            var path = await UpdateChecker.DownloadInstallerAsync(info, pct =>
+                SafeUi(() =>
+                {
+                    _updateBtn.Text = Strings.UpdateDownloading(pct);
+                    _updateBtn.Invalidate();
+                }));
+
+            Process.Start(new ProcessStartInfo(path, "/CLOSEAPPLICATIONS") { UseShellExecute = true });
+            ExitApp();
+        }
+        catch (Exception ex)
+        {
+            _downloadingUpdate = false;
+            SafeUi(() =>
+            {
+                _updateBtn.Enabled = true;
+                _updateBtn.Text = Strings.UpdateAvailable(info.LatestTag);
+                _updateBtn.Invalidate();
+                MessageBox.Show(this, Strings.UpdateFailed(ex.Message), "QuickBeam", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            });
+        }
     }
 
     private void OnFileReceived(string peerName, string savedPath, long size)
