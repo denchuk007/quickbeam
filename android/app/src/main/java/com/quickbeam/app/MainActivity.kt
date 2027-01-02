@@ -2,6 +2,7 @@ package com.quickbeam.app
 
 import android.Manifest
 import android.app.Dialog
+import android.app.DownloadManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -17,6 +18,7 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.ArrayAdapter
@@ -77,6 +79,8 @@ class MainActivity : AppCompatActivity() {
     private var settingsBadgeView: View? = null
     private lateinit var discoveredContainer: LinearLayout
     private lateinit var pairedContainer: LinearLayout
+    private lateinit var receivedCard: LinearLayout
+    private lateinit var receivedContainer: LinearLayout
     private var pendingShareUris: List<Uri> = emptyList()
     private var availableUpdate: UpdateInfo? = null
     private var downloadingUpdate = false
@@ -222,11 +226,11 @@ class MainActivity : AppCompatActivity() {
     ): StateListDrawable = StateListDrawable().apply {
         addState(
             intArrayOf(android.R.attr.state_focused),
-            roundedBg(focusedFill, focusedStroke, radiusDp, strokeDp = 3)
+            roundedBg(focusedFill, focusedStroke, radiusDp, strokeDp = 2)
         )
         addState(
             intArrayOf(android.R.attr.state_selected),
-            roundedBg(focusedFill, focusedStroke, radiusDp, strokeDp = 3)
+            roundedBg(focusedFill, focusedStroke, radiusDp, strokeDp = 2)
         )
         addState(
             intArrayOf(android.R.attr.state_pressed),
@@ -240,11 +244,23 @@ class MainActivity : AppCompatActivity() {
 
     private fun attachFocusZoom(view: View) {
         view.setOnFocusChangeListener { v, hasFocus ->
+            v.translationZ = if (hasFocus) dp(6).toFloat() else 0f
             v.animate()
-                .scaleX(if (hasFocus) 1.03f else 1.0f)
-                .scaleY(if (hasFocus) 1.03f else 1.0f)
+                .scaleX(if (hasFocus) 1.02f else 1.0f)
+                .scaleY(if (hasFocus) 1.02f else 1.0f)
                 .setDuration(110)
                 .start()
+        }
+    }
+
+    /** Prevents parent ViewGroups/ScrollViews from clipping TV focus rings and scale animations. */
+    private fun disableClipping(view: View) {
+        if (view is ViewGroup) {
+            view.clipChildren = false
+            view.clipToPadding = false
+            for (i in 0 until view.childCount) {
+                disableClipping(view.getChildAt(i))
+            }
         }
     }
 
@@ -357,11 +373,31 @@ class MainActivity : AppCompatActivity() {
         val pairIpBtn = makeActionButton(str.pairByIp, iconRes = R.drawable.ic_link, primary = false) {
             promptPairManual()
         }
+        val downloadsBtn = makeActionButton(str.downloads, iconRes = R.drawable.ic_folder, primary = false) {
+            openDownloadsFolder()
+        }
         mainCard.addView(sendBtn, LinearLayout.LayoutParams(MATCH_PARENT, dp(44)).apply { bottomMargin = dp(8) })
         val pairRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         pairRow.addView(showPinBtn, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(4) })
         pairRow.addView(pairIpBtn, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(4) })
-        mainCard.addView(pairRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        mainCard.addView(pairRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(8) })
+        mainCard.addView(downloadsBtn, LinearLayout.LayoutParams(MATCH_PARENT, dp(44)))
+
+        receivedCard = makeSectionCard(str.cardReceived, str.cardReceivedHint, iconRes = R.drawable.ic_folder).apply {
+            visibility = View.GONE
+        }
+        val receivedHdrBtnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+            setPadding(0, 0, 0, dp(8))
+        }
+        receivedHdrBtnRow.addView(
+            makeActionButton(str.openFolder, iconRes = R.drawable.ic_folder, primary = false) { openDownloadsFolder() },
+            LinearLayout.LayoutParams(WRAP_CONTENT, dp(38))
+        )
+        receivedCard.addView(receivedHdrBtnRow)
+        receivedContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        receivedCard.addView(receivedContainer)
 
         val discCard = makeSectionCard(str.cardDiscovered, str.cardDiscoveredHint, iconRes = R.drawable.ic_wifi)
         discoveredContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -391,6 +427,7 @@ class MainActivity : AppCompatActivity() {
             leftCol.addView(footerView)
 
             val rightCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            rightCol.addView(receivedCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
             rightCol.addView(discCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
             rightCol.addView(pairedCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
@@ -399,12 +436,14 @@ class MainActivity : AppCompatActivity() {
             root.addView(columns, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         } else {
             root.addView(mainCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
+            root.addView(receivedCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
             root.addView(discCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
             root.addView(pairedCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
             root.addView(footerView)
         }
 
         scroll.addView(root)
+        disableClipping(scroll)
         setContentView(scroll)
 
         if (wide) {
@@ -795,6 +834,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         engine.onLog = { msg -> runOnUiThread { toast(msg) } }
+        engine.onFileReceivedUi = { runOnUiThread { refreshLists() } }
         refreshLists()
         if (pendingShareUris.isNotEmpty()) showSendPicker(pendingShareUris)
     }
@@ -818,6 +858,25 @@ class MainActivity : AppCompatActivity() {
                 relayText.text = str.relayReconnecting
                 relayText.setTextColor(cWarning)
             }
+        }
+
+        val recent = engine.getRecentFiles()
+        if (recent.isEmpty()) {
+            receivedCard.visibility = View.GONE
+        } else {
+            receivedCard.visibility = View.VISIBLE
+            receivedContainer.removeAllViews()
+            recent.forEach { rf ->
+                val row = makePeerRow(
+                    badge = str.openFile.uppercase(),
+                    badgeColor = cSuccess,
+                    title = rf.fileName,
+                    subtitle = "${rf.peerName}  •  ${formatBytes(rf.size)}",
+                    onClick = { openReceivedFile(rf) }
+                )
+                receivedContainer.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(6) })
+            }
+            disableClipping(receivedCard)
         }
 
         discoveredContainer.removeAllViews()
@@ -874,6 +933,44 @@ class MainActivity : AppCompatActivity() {
                 pairedContainer.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(6) })
             }
         }
+        disableClipping(discoveredContainer)
+        disableClipping(pairedContainer)
+    }
+
+    private fun openReceivedFile(rf: ReceivedFile) {
+        try {
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(Uri.parse(rf.uriString), rf.mimeType.ifBlank { "*/*" })
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            toast(str.cannotOpenFile)
+        }
+    }
+
+    private fun openDownloadsFolder() {
+        try {
+            startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        } catch (_: Exception) {}
+        try {
+            val uri = Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADownload%2FQuickBeam")
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "vnd.android.document/directory")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            toast(str.cannotOpenFolder)
+        }
+    }
+
+    private fun formatBytes(bytes: Long): String = when {
+        bytes < 1024 -> "$bytes B"
+        bytes < 1024 * 1024 -> String.format("%.1f KB", bytes / 1024.0)
+        bytes < 1024L * 1024L * 1024L -> String.format("%.1f MB", bytes / (1024.0 * 1024.0))
+        else -> String.format("%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0))
     }
 
     private fun manualRefresh() {
@@ -1159,6 +1256,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(updCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
         scroll.addView(root)
+        disableClipping(scroll)
         if (wide) backBtn.post { backBtn.requestFocus() }
         return scroll
     }

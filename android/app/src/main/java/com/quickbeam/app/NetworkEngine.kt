@@ -9,6 +9,8 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Base64
+import android.webkit.MimeTypeMap
+import androidx.core.content.FileProvider
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -39,8 +41,18 @@ import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+
+data class ReceivedFile(
+    val fileName: String,
+    val peerName: String,
+    val size: Long,
+    val uriString: String,
+    val mimeType: String,
+    val timestampMs: Long
+)
 
 class NetworkEngine(private val context: Context, val store: ConfigStore) {
     private val running = AtomicBoolean(false)
@@ -48,6 +60,7 @@ class NetworkEngine(private val context: Context, val store: ConfigStore) {
     private val discovered = ConcurrentHashMap<String, DiscoveredPeer>()
     private val relayPeers = ConcurrentHashMap<String, DiscoveredPeer>()
     private val incomingRelay = ConcurrentHashMap<String, IncomingRelayFile>()
+    private val recentFiles = CopyOnWriteArrayList<ReceivedFile>()
 
     private var serverSocket: ServerSocket? = null
     private var udpListenSocket: DatagramSocket? = null
@@ -66,8 +79,18 @@ class NetworkEngine(private val context: Context, val store: ConfigStore) {
 
     var onPeersChanged: (() -> Unit)? = null
     var onPaired: ((PairedPeer) -> Unit)? = null
-    var onFileReceived: ((peerName: String, fileName: String, size: Long) -> Unit)? = null
+    var onFileReceived: ((ReceivedFile) -> Unit)? = null
+    var onFileReceivedUi: ((ReceivedFile) -> Unit)? = null
     var onLog: ((String) -> Unit)? = null
+
+    fun getRecentFiles(): List<ReceivedFile> = recentFiles.toList()
+
+    private fun recordReceivedFile(rf: ReceivedFile) {
+        recentFiles.add(0, rf)
+        while (recentFiles.size > 10) recentFiles.removeAt(recentFiles.lastIndex)
+        onFileReceived?.invoke(rf)
+        onFileReceivedUi?.invoke(rf)
+    }
 
     fun start() {
         if (!running.compareAndSet(false, true)) return
@@ -308,6 +331,7 @@ class NetworkEngine(private val context: Context, val store: ConfigStore) {
                         key = Base64.decode(peer.keyBase64, Base64.DEFAULT),
                         baseNonce = nonce,
                         output = target.output,
+                        uri = target.uri,
                         finish = target.finish
                     )
                 }
@@ -318,7 +342,15 @@ class NetworkEngine(private val context: Context, val store: ConfigStore) {
                     inc.output.close()
                     inc.finish()
                     log("[Relay] Получен файл: ${inc.fileName} от ${inc.peerName}")
-                    onFileReceived?.invoke(inc.peerName, inc.fileName, inc.received)
+                    val rf = ReceivedFile(
+                        fileName = inc.fileName,
+                        peerName = inc.peerName,
+                        size = inc.received,
+                        uriString = inc.uri.toString(),
+                        mimeType = guessMimeType(inc.fileName),
+                        timestampMs = System.currentTimeMillis()
+                    )
+                    recordReceivedFile(rf)
                 }
             }
         } catch (e: Exception) {
@@ -493,7 +525,15 @@ class NetworkEngine(private val context: Context, val store: ConfigStore) {
 
                     store.updatePeerEndpoint(senderId, remoteIp, peer.lastPort)
                     log("Получен файл: ${target.displayName} от ${peer.name}")
-                    onFileReceived?.invoke(peer.name, target.displayName, received)
+                    val rf = ReceivedFile(
+                        fileName = target.displayName,
+                        peerName = peer.name,
+                        size = received,
+                        uriString = target.uri.toString(),
+                        mimeType = guessMimeType(target.displayName),
+                        timestampMs = System.currentTimeMillis()
+                    )
+                    recordReceivedFile(rf)
 
                     val ok = JSONObject().put("ok", true).put("size", received)
                     writeJson(output, 200, "OK", ok.toString())
@@ -756,13 +796,15 @@ class NetworkEngine(private val context: Context, val store: ConfigStore) {
         return sanitizeFileName(name) to size
     }
 
-    private data class DownloadTarget(val displayName: String, val output: OutputStream, val finish: () -> Unit)
+    private data class DownloadTarget(val displayName: String, val output: OutputStream, val uri: Uri, val finish: () -> Unit)
 
     private fun openDownloadOutput(rawName: String): DownloadTarget {
         val safe = sanitizeFileName(rawName)
+        val mime = guessMimeType(safe)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, safe)
+                put(MediaStore.Downloads.MIME_TYPE, mime)
                 put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/QuickBeam")
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
@@ -771,7 +813,7 @@ class NetworkEngine(private val context: Context, val store: ConfigStore) {
                 ?: throw IllegalStateException("Не удалось создать файл в Загрузках")
             val out = resolver.openOutputStream(uri)
                 ?: throw IllegalStateException("Не удалось открыть поток записи")
-            DownloadTarget(safe, out) {
+            DownloadTarget(safe, out, uri) {
                 val done = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
                 resolver.update(uri, done, null, null)
             }
@@ -779,8 +821,15 @@ class NetworkEngine(private val context: Context, val store: ConfigStore) {
             val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "QuickBeam")
             dir.mkdirs()
             val file = File(dir, safe)
-            DownloadTarget(file.name, FileOutputStream(file)) {}
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            DownloadTarget(file.name, FileOutputStream(file), uri) {}
         }
+    }
+
+    private fun guessMimeType(fileName: String): String {
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        if (ext.isBlank()) return "application/octet-stream"
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: "application/octet-stream"
     }
 
     private fun readHttpHeaders(input: InputStream): String? {
@@ -841,6 +890,7 @@ class NetworkEngine(private val context: Context, val store: ConfigStore) {
         val key: ByteArray,
         val baseNonce: ByteArray,
         val output: OutputStream,
+        val uri: Uri,
         val finish: () -> Unit,
         var received: Long = 0L
     )

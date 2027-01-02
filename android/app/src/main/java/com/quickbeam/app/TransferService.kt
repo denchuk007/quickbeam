@@ -1,5 +1,6 @@
 package com.quickbeam.app
 
+import android.app.DownloadManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,6 +8,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
@@ -34,8 +36,8 @@ class TransferService : Service() {
         val store = ConfigStore(applicationContext)
         engine = NetworkEngine(applicationContext, store)
         engineInstance = engine
-        engine.onFileReceived = { peerName, fileName, _ ->
-            showReceivedNotification(peerName, fileName)
+        engine.onFileReceived = { rf ->
+            showReceivedNotification(rf)
         }
         engine.start()
 
@@ -64,7 +66,7 @@ class TransferService : Service() {
                 NotificationChannel(CHANNEL_STATUS, "QuickBeam Service", NotificationManager.IMPORTANCE_LOW)
             )
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_FILES, "Полученные файлы", NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(CHANNEL_FILES, "Received files", NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
     }
@@ -76,22 +78,63 @@ class TransferService : Service() {
             PendingIntent.FLAG_IMMUTABLE
         )
         return NotificationCompat.Builder(this, CHANNEL_STATUS)
-            .setContentTitle("QuickBeam активен")
-            .setContentText("Ожидание файлов по сети")
+            .setContentTitle("QuickBeam")
+            .setContentText("Waiting for incoming files")
             .setSmallIcon(R.drawable.ic_quickbeam_notif)
             .setContentIntent(pi)
             .setOngoing(true)
             .build()
     }
 
-    private fun showReceivedNotification(peerName: String, fileName: String) {
+    private fun showReceivedNotification(rf: ReceivedFile) {
         val nm = getSystemService(NotificationManager::class.java)
+        val str = QbStrings.resolve(engine.store.language)
+        val notifId = (System.currentTimeMillis() and 0xFFFF).toInt()
+
+        val openFileIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(Uri.parse(rf.uriString), rf.mimeType.ifBlank { "*/*" })
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val openFilePi = PendingIntent.getActivity(
+            this,
+            notifId,
+            openFileIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val folderIntent = Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val folderPi = PendingIntent.getActivity(
+            this,
+            notifId + 1,
+            folderIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val title = if (engine.store.language.equals("en", ignoreCase = true)) {
+            "File received from ${rf.peerName}"
+        } else {
+            "Файл получен от ${rf.peerName}"
+        }
+        val body = "${rf.fileName} (${formatBytes(rf.size)})"
+
         val n = NotificationCompat.Builder(this, CHANNEL_FILES)
-            .setContentTitle("Файл получен от $peerName")
-            .setContentText("$fileName (сохранён в Загрузки/QuickBeam)")
+            .setContentTitle(title)
+            .setContentText(body)
             .setSmallIcon(R.drawable.ic_quickbeam_notif)
+            .setContentIntent(openFilePi)
+            .addAction(0, str.openFile, openFilePi)
+            .addAction(0, str.openFolder, folderPi)
             .setAutoCancel(true)
             .build()
-        nm.notify((System.currentTimeMillis() and 0xFFFF).toInt(), n)
+        nm.notify(notifId, n)
+    }
+
+    private fun formatBytes(bytes: Long): String = when {
+        bytes < 1024 -> "$bytes B"
+        bytes < 1024 * 1024 -> String.format("%.1f KB", bytes / 1024.0)
+        bytes < 1024L * 1024L * 1024L -> String.format("%.1f MB", bytes / (1024.0 * 1024.0))
+        else -> String.format("%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0))
     }
 }
