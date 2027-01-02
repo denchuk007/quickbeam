@@ -64,8 +64,8 @@ class QbStrings(private val isRu: Boolean) {
     val settingRelayHint get() = if (isRu) "ws://ip:45680/ws (необязательно)" else "ws://ip:45680/ws (optional)"
     val settingLang get() = if (isRu) "Язык" else "Language"
     val settingTheme get() = if (isRu) "Тема" else "Theme"
-    val optSystem get() = if (isRu) "Системный" else "System default"
-    val optThemeSystem get() = if (isRu) "Системная" else "System default"
+    val optSystem get() = if (isRu) "Авто" else "Auto"
+    val optThemeSystem get() = if (isRu) "Авто" else "Auto"
     val optLight get() = if (isRu) "Светлая" else "Light"
     val optDark get() = if (isRu) "Тёмная" else "Dark"
 
@@ -83,15 +83,15 @@ class QbStrings(private val isRu: Boolean) {
     else
         "Device not found on network and Relay is disconnected"
 
-    fun updateAvailable(tag: String) = if (isRu) "⬇ Доступно обновление: $tag" else "⬇ Update available: $tag"
-    fun updateDownloading(pct: Int) = if (isRu) "⏳ Скачивание... $pct%" else "⏳ Downloading... $pct%"
+    fun updateAvailable(tag: String) = if (isRu) "Обновление доступно: $tag" else "Update available: $tag"
+    fun updateDownloading(pct: Int) = if (isRu) "Скачивание... $pct%" else "Downloading... $pct%"
     val updateInstallPerm get() = if (isRu)
         "Разрешите установку обновлений из QuickBeam и нажмите кнопку снова"
     else
         "Allow installing updates from QuickBeam, then tap again"
     val checkUpdates get() = if (isRu) "Проверить обновления" else "Check for updates"
     val checkingUpdates get() = if (isRu) "Проверка..." else "Checking..."
-    fun upToDate(ver: String) = if (isRu) "✓ Установлена последняя версия (v$ver)" else "✓ You have the latest version (v$ver)"
+    fun upToDate(ver: String) = if (isRu) "Последняя версия установлена (v$ver)" else "You have the latest version (v$ver)"
     val sectionGeneral get() = if (isRu) "Сеть и устройство" else "Network & Device"
     val sectionAppearance get() = if (isRu) "Внешний вид и язык" else "Appearance & Language"
     val sectionUpdates get() = if (isRu) "Обновления и о программе" else "Updates & About"

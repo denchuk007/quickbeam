@@ -18,7 +18,7 @@ public static class Strings
         };
     }
 
-    public static string AppTitle => _isRu ? "QuickBeam — Передача файлов" : "QuickBeam — File Transfer";
+    public static string AppTitle => _isRu ? "QuickBeam" : "QuickBeam";
     public static string AppSubtitle(string deviceName) => _isRu
         ? $"{deviceName}  •  ПК ⇄ Android  •  AES-256-GCM"
         : $"{deviceName}  •  PC ⇄ Android  •  AES-256-GCM";
@@ -95,8 +95,8 @@ public static class Strings
     public static string SettingAutostart => _isRu
         ? "Запускать вместе с Windows (свернуто в трей)"
         : "Launch at Windows startup (minimized to tray)";
-    public static string OptionSystem => _isRu ? "Системный" : "System default";
-    public static string OptionThemeSystem => _isRu ? "Системная" : "System default";
+    public static string OptionSystem => _isRu ? "Авто" : "Auto";
+    public static string OptionThemeSystem => _isRu ? "Авто" : "Auto";
     public static string OptionThemeLight => _isRu ? "Светлая" : "Light";
     public static string OptionThemeDark => _isRu ? "Тёмная" : "Dark";
 

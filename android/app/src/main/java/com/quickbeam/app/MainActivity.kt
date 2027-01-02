@@ -21,6 +21,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -45,6 +46,10 @@ class MainActivity : AppCompatActivity() {
     private var cBorder = 0
     private var cPrimary = Color.parseColor("#2563EB")
     private var cPrimaryFocus = Color.parseColor("#3B82F6")
+    private var cSoftBg = 0
+    private var cSoftBorder = 0
+    private var cSoftText = 0
+    private var cSoftFocusBg = 0
     private var cCyan = 0
     private var cFocusRing = 0
     private var cFocusFill = 0
@@ -54,6 +59,8 @@ class MainActivity : AppCompatActivity() {
     private var cDangerText = 0
     private var cText = 0
     private var cMuted = 0
+    private val tfRegular: Typeface by lazy { Typeface.create("sans-serif", Typeface.NORMAL) }
+    private val tfMedium: Typeface by lazy { Typeface.create("sans-serif-medium", Typeface.NORMAL) }
 
     private lateinit var store: ConfigStore
     private lateinit var str: QbStrings
@@ -142,6 +149,10 @@ class MainActivity : AppCompatActivity() {
             cConsoleBg = Color.parseColor("#0B1120")
             cBorder = Color.parseColor("#334155")
             cCyan = Color.parseColor("#38BDF8")
+            cSoftBg = Color.parseColor("#1E3A5F")
+            cSoftBorder = Color.parseColor("#3B82F6")
+            cSoftText = Color.parseColor("#93C5FD")
+            cSoftFocusBg = Color.parseColor("#254A78")
             cFocusRing = Color.parseColor("#38BDF8")
             cFocusFill = Color.parseColor("#2A3B57")
             cSuccess = Color.parseColor("#34D399")
@@ -157,6 +168,10 @@ class MainActivity : AppCompatActivity() {
             cConsoleBg = Color.parseColor("#F1F5F9")
             cBorder = Color.parseColor("#C2CEDE")
             cCyan = Color.parseColor("#0284C7")
+            cSoftBg = Color.parseColor("#DBEAFE")
+            cSoftBorder = Color.parseColor("#93C5FD")
+            cSoftText = Color.parseColor("#1D4ED8")
+            cSoftFocusBg = Color.parseColor("#BFDBFE")
             cFocusRing = Color.parseColor("#2563EB")
             cFocusFill = Color.parseColor("#DBEAFE")
             cSuccess = Color.parseColor("#059669")
@@ -255,23 +270,28 @@ class MainActivity : AppCompatActivity() {
         val titleCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         titleCol.addView(TextView(this).apply {
             text = "QuickBeam"
-            textSize = if (wide) 22f else 20f
-            setTypeface(null, Typeface.BOLD)
+            textSize = 18f
+            typeface = tfMedium
             setTextColor(cText)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
         })
         titleCol.addView(TextView(this).apply {
             text = str.appSubtitle
             textSize = 12f
+            typeface = tfRegular
             setTextColor(cMuted)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
         })
         header.addView(titleCol, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
 
-        header.addView(makeButton("⚙", primary = false, compact = true) {
+        header.addView(makeIconButton(R.drawable.ic_settings, str.settingsTitle, danger = false) {
             showSettingsDialog()
-        }, LinearLayout.LayoutParams(dp(48), dp(42)).apply { marginEnd = dp(8) })
-        header.addView(makeButton("✕", primary = false, compact = true, danger = true) {
+        }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(8) })
+        header.addView(makeIconButton(R.drawable.ic_power, str.exit, danger = true) {
             exitAppCompletely()
-        }, LinearLayout.LayoutParams(dp(44), dp(42)))
+        }, LinearLayout.LayoutParams(dp(40), dp(40)))
         root.addView(header)
 
         // --- Update Banner Button ---
@@ -294,8 +314,8 @@ class MainActivity : AppCompatActivity() {
             background = roundedBg(cSurfaceAlt, cBorder, 12)
             setPadding(dp(14), dp(10), dp(14), dp(10))
         }
-        ipText = TextView(this).apply { text = "IP: ..."; textSize = 13f; setTextColor(cText) }
-        relayText = TextView(this).apply { text = str.relayOff; textSize = 12f; setTextColor(cMuted); setPadding(0, dp(3), 0, 0) }
+        ipText = TextView(this).apply { text = "IP: ..."; textSize = 13f; typeface = tfRegular; setTextColor(cText) }
+        relayText = TextView(this).apply { text = str.relayOff; textSize = 12f; typeface = tfRegular; setTextColor(cMuted); setPadding(0, dp(3), 0, 0) }
         statusCard.addView(ipText)
         statusCard.addView(relayText)
 
@@ -307,8 +327,8 @@ class MainActivity : AppCompatActivity() {
         }
         pinText = TextView(this).apply {
             text = str.pinInactive
-            textSize = if (wide) 18f else 16f
-            setTypeface(null, Typeface.BOLD)
+            textSize = if (wide) 16f else 14f
+            typeface = tfMedium
             setTextColor(cMuted)
             gravity = Gravity.CENTER
         }
@@ -329,7 +349,8 @@ class MainActivity : AppCompatActivity() {
 
         val footerView = TextView(this).apply {
             text = "${str.footerHint}\nv${UpdateChecker.getCurrentVersion(this@MainActivity)}"
-            textSize = 11.5f
+            textSize = 12f
+            typeface = tfRegular
             setTextColor(cMuted)
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, 0)
@@ -345,12 +366,12 @@ class MainActivity : AppCompatActivity() {
             val leftCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             leftCol.addView(statusCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
             leftCol.addView(pinCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(14) })
-            leftCol.addView(sendBtn, LinearLayout.LayoutParams(MATCH_PARENT, dp(50)).apply { bottomMargin = dp(10) })
+            leftCol.addView(sendBtn, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(10) })
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            row.addView(showPinBtn, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) })
-            row.addView(pairIpBtn, LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginStart = dp(5) })
+            row.addView(showPinBtn, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = dp(5) })
+            row.addView(pairIpBtn, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(5) })
             leftCol.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(10) })
-            leftCol.addView(refreshBtn, LinearLayout.LayoutParams(MATCH_PARENT, dp(46)).apply { bottomMargin = dp(10) })
+            leftCol.addView(refreshBtn, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(10) })
             leftCol.addView(footerView)
 
             val rightCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -364,12 +385,12 @@ class MainActivity : AppCompatActivity() {
             // Compact vertical phone layout
             root.addView(statusCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
             root.addView(pinCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(14) })
-            root.addView(sendBtn, LinearLayout.LayoutParams(MATCH_PARENT, dp(48)).apply { bottomMargin = dp(10) })
+            root.addView(sendBtn, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(10) })
             val btnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            btnRow.addView(showPinBtn, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(4) })
-            btnRow.addView(pairIpBtn, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(4) })
+            btnRow.addView(showPinBtn, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = dp(4) })
+            btnRow.addView(pairIpBtn, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(4) })
             root.addView(btnRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(8) })
-            root.addView(refreshBtn, LinearLayout.LayoutParams(MATCH_PARENT, dp(42)).apply { bottomMargin = dp(16) })
+            root.addView(refreshBtn, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(16) })
             root.addView(discCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(14) })
             root.addView(pairedCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
             root.addView(footerView)
@@ -397,16 +418,37 @@ class MainActivity : AppCompatActivity() {
             }
             hdr.addView(TextView(context).apply {
                 text = title
-                textSize = 14.5f
-                setTypeface(null, Typeface.BOLD)
-                setTextColor(cText)
+                textSize = 14f
+                typeface = tfMedium
+                setTextColor(if (showingSettings) cCyan else cText)
             }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             hdr.addView(TextView(context).apply {
                 text = hint
-                textSize = 11f
+                textSize = 12f
+                typeface = tfRegular
                 setTextColor(cMuted)
             })
             addView(hdr)
+        }
+
+    private fun makeIconButton(
+        iconRes: Int,
+        desc: String,
+        danger: Boolean = false,
+        onClick: () -> Unit
+    ): ImageButton =
+        ImageButton(this).apply {
+            setImageResource(iconRes)
+            imageTintList = android.content.res.ColorStateList.valueOf(if (danger) cDangerText else cText)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            contentDescription = desc
+            isFocusable = true
+            minimumWidth = 0
+            minimumHeight = 0
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = focusableBg(cSurface, cBorder, cFocusFill, cFocusRing, radiusDp = 12)
+            attachFocusZoom(this)
+            setOnClickListener { onClick() }
         }
 
     private fun makeButton(
@@ -415,17 +457,26 @@ class MainActivity : AppCompatActivity() {
         compact: Boolean = false,
         danger: Boolean = false,
         success: Boolean = false,
+        softSelected: Boolean = false,
         onClick: () -> Unit
     ): Button =
         Button(this).apply {
             text = label
             isAllCaps = false
             isFocusable = true
-            textSize = if (compact) 16f else if (danger) 12.5f else 13.5f
-            setTypeface(null, Typeface.BOLD)
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = dp(if (compact) 40 else 44)
+            minimumHeight = dp(if (compact) 40 else 44)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            textSize = if (compact) 15f else 13f
+            typeface = tfMedium
+            includeFontPadding = false
             setTextColor(
                 when {
                     primary || success -> Color.WHITE
+                    softSelected -> cSoftText
                     danger -> cDangerText
                     else -> cText
                 }
@@ -433,20 +484,44 @@ class MainActivity : AppCompatActivity() {
             val normalFill = when {
                 primary -> cPrimary
                 success -> cSuccess
+                softSelected -> cSoftBg
                 else -> cSurface
             }
             val normalStroke = when {
                 primary || success -> null
+                softSelected -> cSoftBorder
                 else -> cBorder
             }
+            val normalStrokeDp = if (softSelected) 1.5f else 1f
             val focusedFill = when {
                 primary -> cPrimaryFocus
                 success -> Color.parseColor("#10B981")
+                softSelected -> cSoftFocusBg
                 else -> cFocusFill
             }
             val focusedStroke = if (primary || success) Color.WHITE else cFocusRing
-            background = focusableBg(normalFill, normalStroke, focusedFill, focusedStroke, radiusDp = 10)
-            setPadding(if (compact) 0 else dp(12), 0, if (compact) 0 else dp(12), 0)
+            background = StateListDrawable().apply {
+                addState(
+                    intArrayOf(android.R.attr.state_focused),
+                    roundedBg(focusedFill, focusedStroke, 12, strokeDp = 2)
+                )
+                addState(
+                    intArrayOf(android.R.attr.state_pressed),
+                    roundedBg(focusedFill, focusedStroke, 12, strokeDp = 2)
+                )
+                addState(
+                    intArrayOf(),
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(12).toFloat()
+                        setColor(normalFill)
+                        if (normalStroke != null) setStroke((resources.displayMetrics.density * normalStrokeDp).toInt().coerceAtLeast(1), normalStroke)
+                    }
+                )
+            }
+            val padH = if (compact) 0 else dp(10)
+            val padV = dp(8)
+            setPadding(padH, padV, padH, padV)
             attachFocusZoom(this)
             setOnClickListener { onClick() }
         }
@@ -473,8 +548,8 @@ class MainActivity : AppCompatActivity() {
 
         val pill = TextView(this).apply {
             text = badge
-            textSize = 10f
-            setTypeface(null, Typeface.BOLD)
+            textSize = 11f
+            typeface = tfMedium
             setTextColor(badgeColor)
             gravity = Gravity.CENTER
             background = roundedBg(Color.argb(38, Color.red(badgeColor), Color.green(badgeColor), Color.blue(badgeColor)), badgeColor, 6)
@@ -485,15 +560,16 @@ class MainActivity : AppCompatActivity() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(TextView(this).apply {
             text = title
-            textSize = 14f
-            setTypeface(null, Typeface.BOLD)
+            textSize = 13f
+            typeface = tfMedium
             setTextColor(cText)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         })
         col.addView(TextView(this).apply {
             text = subtitle
-            textSize = 11.5f
+            textSize = 12f
+            typeface = tfRegular
             setTextColor(cMuted)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -505,7 +581,8 @@ class MainActivity : AppCompatActivity() {
     private fun makeEmptyHint(message: String): TextView =
         TextView(this).apply {
             text = message
-            textSize = 12.5f
+            textSize = 12f
+            typeface = tfRegular
             setTextColor(cMuted)
             gravity = Gravity.CENTER
             setPadding(dp(8), dp(14), dp(8), dp(14))
@@ -793,64 +870,67 @@ class MainActivity : AppCompatActivity() {
             setPadding(padH, padV, padH, dp(24))
         }
 
-        // Header matching main screen
+        // Header matching main screen (icon-only Back + Exit!)
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, 0, 0, dp(16))
         }
-        val backBtn = makeButton("← ${str.back}", primary = false) {
+        val backBtn = makeIconButton(R.drawable.ic_arrow_back, str.back, danger = false) {
             showingSettings = false
             buildUi()
             refreshLists()
         }
-        header.addView(backBtn, LinearLayout.LayoutParams(WRAP_CONTENT, dp(42)).apply { marginEnd = dp(12) })
+        header.addView(backBtn, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(12) })
         header.addView(TextView(this).apply {
             text = str.settingsTitle
-            textSize = 20f
-            setTypeface(null, Typeface.BOLD)
+            textSize = 18f
+            typeface = tfMedium
             setTextColor(cText)
         }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        header.addView(makeIconButton(R.drawable.ic_power, str.exit, danger = true) {
+            exitAppCompletely()
+        }, LinearLayout.LayoutParams(dp(40), dp(40)))
         root.addView(header)
 
         // Card 1: Network & Device
         val netCard = makeSectionCard(str.sectionGeneral, "")
-        val nameInput = styledEditText(str.settingName, draftName)
-        val relayInput = styledEditText(str.settingRelayHint, draftRelay)
-        netCard.addView(TextView(this).apply { text = str.settingName; textSize = 12f; setTextColor(cMuted); setPadding(0, 0, 0, dp(4)) })
+        val nameInput = styledEditText(str.settingName, draftName).apply { textSize = 13f; typeface = tfRegular }
+        val relayInput = styledEditText(str.settingRelayHint, draftRelay).apply { textSize = 13f; typeface = tfRegular }
+        netCard.addView(TextView(this).apply { text = str.settingName; textSize = 12f; typeface = tfMedium; setTextColor(cMuted); setPadding(0, 0, 0, dp(4)) })
         netCard.addView(nameInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
-        netCard.addView(TextView(this).apply { text = str.settingRelay; textSize = 12f; setTextColor(cMuted); setPadding(0, 0, 0, dp(4)) })
+        netCard.addView(TextView(this).apply { text = str.settingRelay; textSize = 12f; typeface = tfMedium; setTextColor(cMuted); setPadding(0, 0, 0, dp(4)) })
         netCard.addView(relayInput)
         root.addView(netCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(14) })
 
-        // Card 2: Appearance & Language (pill selectors, D-Pad focus friendly!)
+        // Card 2: Appearance & Language (Soft Tint pill selectors, zero clipping!)
         val appCard = makeSectionCard(str.sectionAppearance, "")
-        appCard.addView(TextView(this).apply { text = str.settingLang; textSize = 12f; setTextColor(cMuted); setPadding(0, 0, 0, dp(6)) })
+        appCard.addView(TextView(this).apply { text = str.settingLang; textSize = 12f; typeface = tfMedium; setTextColor(cMuted); setPadding(0, 0, 0, dp(6)) })
         val langRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf("system" to str.optSystem, "en" to "English", "ru" to "Русский").forEachIndexed { idx, (code, label) ->
-            val b = makeButton(label, primary = draftLang.equals(code, ignoreCase = true)) {
+            val b = makeButton(label, primary = false, softSelected = draftLang.equals(code, ignoreCase = true)) {
                 draftName = nameInput.text.toString()
                 draftRelay = relayInput.text.toString()
                 draftLang = code
                 buildUi()
             }
-            langRow.addView(b, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+            langRow.addView(b, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
                 if (idx > 0) marginStart = dp(4)
                 if (idx < 2) marginEnd = dp(4)
             })
         }
         appCard.addView(langRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(14) })
 
-        appCard.addView(TextView(this).apply { text = str.settingTheme; textSize = 12f; setTextColor(cMuted); setPadding(0, 0, 0, dp(6)) })
+        appCard.addView(TextView(this).apply { text = str.settingTheme; textSize = 12f; typeface = tfMedium; setTextColor(cMuted); setPadding(0, 0, 0, dp(6)) })
         val themeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf("system" to str.optThemeSystem, "light" to str.optLight, "dark" to str.optDark).forEachIndexed { idx, (code, label) ->
-            val b = makeButton(label, primary = draftTheme.equals(code, ignoreCase = true)) {
+            val b = makeButton(label, primary = false, softSelected = draftTheme.equals(code, ignoreCase = true)) {
                 draftName = nameInput.text.toString()
                 draftRelay = relayInput.text.toString()
                 draftTheme = code
                 buildUi()
             }
-            themeRow.addView(b, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+            themeRow.addView(b, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
                 if (idx > 0) marginStart = dp(4)
                 if (idx < 2) marginEnd = dp(4)
             })

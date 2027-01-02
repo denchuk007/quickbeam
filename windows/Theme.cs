@@ -24,6 +24,11 @@ public static class Theme
     public static Color Text { get; private set; } = Color.FromArgb(241, 245, 249);
     public static Color TextMuted { get; private set; } = Color.FromArgb(148, 163, 184);
     public static Color SelectBg { get; private set; } = Color.FromArgb(30, 58, 138);
+    // Unified Soft Tint tokens for selected pills/chips
+    public static Color SoftSelectedBg { get; private set; } = Color.FromArgb(30, 58, 95);       // #1E3A5F
+    public static Color SoftSelectedHover { get; private set; } = Color.FromArgb(37, 74, 120);   // #254A78
+    public static Color SoftSelectedBorder { get; private set; } = Color.FromArgb(59, 130, 246); // #3B82F6
+    public static Color SoftSelectedText { get; private set; } = Color.FromArgb(147, 197, 253);  // #93C5FD
 
     public static void Apply(string preference)
     {
@@ -53,6 +58,10 @@ public static class Theme
             Text = Color.FromArgb(241, 245, 249);      // #F1F5F9
             TextMuted = Color.FromArgb(148, 163, 184); // #94A3B8
             SelectBg = Color.FromArgb(30, 58, 138);    // #1E3A8A
+            SoftSelectedBg = Color.FromArgb(30, 58, 95);       // #1E3A5F
+            SoftSelectedHover = Color.FromArgb(37, 74, 120);   // #254A78
+            SoftSelectedBorder = Color.FromArgb(59, 130, 246); // #3B82F6
+            SoftSelectedText = Color.FromArgb(147, 197, 253);  // #93C5FD
         }
         else
         {
@@ -72,6 +81,10 @@ public static class Theme
             Text = Color.FromArgb(15, 23, 42);         // #0F172A
             TextMuted = Color.FromArgb(71, 85, 105);   // #475569
             SelectBg = Color.FromArgb(219, 234, 254);  // #DBEAFE
+            SoftSelectedBg = Color.FromArgb(219, 234, 254);    // #DBEAFE
+            SoftSelectedHover = Color.FromArgb(191, 219, 254); // #BFDBFE
+            SoftSelectedBorder = Color.FromArgb(147, 197, 253);// #93C5FD
+            SoftSelectedText = Color.FromArgb(29, 78, 216);    // #1D4ED8
         }
     }
 
@@ -153,12 +166,12 @@ public static class Theme
         return path;
     }
 
-    public static RoundedButton MakeButton(string text, bool primary = false, bool danger = false, bool success = false, int minWidth = 0)
+    public static RoundedButton MakeButton(string text, bool primary = false, bool danger = false, bool success = false, bool softSelected = false, int minWidth = 0)
     {
-        Color baseCol = primary ? Primary : success ? Success : Surface;
-        Color hoverCol = primary ? PrimaryHover : success ? Color.FromArgb(16, 185, 129) : ButtonHover;
-        Color borderCol = primary || success ? Color.Transparent : Border;
-        Color foreCol = primary || success ? Color.White : danger ? (IsDark ? Color.FromArgb(248, 113, 113) : Color.FromArgb(220, 38, 38)) : Text;
+        Color baseCol = primary ? Primary : success ? Success : softSelected ? SoftSelectedBg : Surface;
+        Color hoverCol = primary ? PrimaryHover : success ? Color.FromArgb(16, 185, 129) : softSelected ? SoftSelectedHover : ButtonHover;
+        Color borderCol = primary || success ? Color.Transparent : softSelected ? SoftSelectedBorder : Border;
+        Color foreCol = primary || success ? Color.White : softSelected ? SoftSelectedText : danger ? (IsDark ? Color.FromArgb(248, 113, 113) : Color.FromArgb(220, 38, 38)) : Text;
 
         var btn = new RoundedButton
         {
@@ -168,14 +181,15 @@ public static class Theme
             BaseColor = baseCol,
             HoverColor = hoverCol,
             BorderColor = borderCol,
-            CornerRadius = 8,
+            BorderThickness = softSelected ? 1.5f : 1f,
+            CornerRadius = 10,
             Padding = new Padding(14, 7, 14, 7),
             Cursor = Cursors.Hand,
-            Height = 36,
+            Height = 38,
             AutoSize = false
         };
-        var measured = TextRenderer.MeasureText(text, btn.Font);
-        btn.Width = Math.Max(minWidth, measured.Width + 32);
+        var measured = TextRenderer.MeasureText(text, btn.Font, Size.Empty, TextFormatFlags.NoPrefix);
+        btn.Width = Math.Max(minWidth, measured.Width + 36);
         return btn;
     }
 }
@@ -208,10 +222,11 @@ public sealed class RoundedCard : Panel
 
 public sealed class RoundedButton : Button
 {
-    public int CornerRadius { get; set; } = 8;
+    public int CornerRadius { get; set; } = 10;
     public Color BaseColor { get; set; } = Theme.Surface;
     public Color HoverColor { get; set; } = Theme.ButtonHover;
     public Color BorderColor { get; set; } = Theme.Border;
+    public float BorderThickness { get; set; } = 1f;
     private bool _hovered;
     private bool _pressed;
 
@@ -249,7 +264,7 @@ public sealed class RoundedButton : Button
 
         if (BorderColor != Color.Transparent)
         {
-            using var pen = new Pen(BorderColor, 1f);
+            using var pen = new Pen(BorderColor, BorderThickness);
             g.DrawPath(pen, path);
         }
 

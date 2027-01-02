@@ -287,18 +287,18 @@ public sealed class MainForm : Form
         {
             Text = Strings.AppTitle,
             AutoSize = true,
-            Font = new Font("Segoe UI Semibold", 14f),
+            Font = new Font("Segoe UI Semibold", 13.5f),
             ForeColor = Theme.Text,
             Margin = new Padding(0, -2, 0, 0)
         });
         titleStack.Controls.Add(_subtitleLabel);
         header.Controls.Add(titleStack, 1, 0);
 
-        _tabDevicesBtn = Theme.MakeButton(Strings.TabDevices, primary: !_showingSettings, minWidth: 110);
-        _tabSettingsBtn = Theme.MakeButton(Strings.TabSettings, primary: _showingSettings, minWidth: 110);
+        _tabDevicesBtn = Theme.MakeButton(Strings.TabDevices, softSelected: !_showingSettings, minWidth: 112);
+        _tabSettingsBtn = Theme.MakeButton(Strings.TabSettings, softSelected: _showingSettings, minWidth: 112);
         var exitBtn = Theme.MakeButton("✕", danger: true, minWidth: 40);
         exitBtn.Width = 40;
-        exitBtn.Font = new Font("Segoe UI Semibold", 11f);
+        exitBtn.Font = new Font("Segoe UI", 10.5f, FontStyle.Regular);
         var tip = new ToolTip();
         tip.SetToolTip(exitBtn, Strings.BtnExit);
 
@@ -365,15 +365,17 @@ public sealed class MainForm : Form
         _devicesPage.Visible = !showSettings;
         _settingsPage.Visible = showSettings;
 
-        _tabDevicesBtn.BaseColor = !showSettings ? Theme.Primary : Theme.Surface;
-        _tabDevicesBtn.HoverColor = !showSettings ? Theme.PrimaryHover : Theme.ButtonHover;
-        _tabDevicesBtn.BorderColor = !showSettings ? Color.Transparent : Theme.Border;
-        _tabDevicesBtn.ForeColor = !showSettings ? Color.White : Theme.Text;
+        _tabDevicesBtn.BaseColor = !showSettings ? Theme.SoftSelectedBg : Theme.Surface;
+        _tabDevicesBtn.HoverColor = !showSettings ? Theme.SoftSelectedHover : Theme.ButtonHover;
+        _tabDevicesBtn.BorderColor = !showSettings ? Theme.SoftSelectedBorder : Theme.Border;
+        _tabDevicesBtn.BorderThickness = !showSettings ? 1.5f : 1f;
+        _tabDevicesBtn.ForeColor = !showSettings ? Theme.SoftSelectedText : Theme.Text;
 
-        _tabSettingsBtn.BaseColor = showSettings ? Theme.Primary : Theme.Surface;
-        _tabSettingsBtn.HoverColor = showSettings ? Theme.PrimaryHover : Theme.ButtonHover;
-        _tabSettingsBtn.BorderColor = showSettings ? Color.Transparent : Theme.Border;
-        _tabSettingsBtn.ForeColor = showSettings ? Color.White : Theme.Text;
+        _tabSettingsBtn.BaseColor = showSettings ? Theme.SoftSelectedBg : Theme.Surface;
+        _tabSettingsBtn.HoverColor = showSettings ? Theme.SoftSelectedHover : Theme.ButtonHover;
+        _tabSettingsBtn.BorderColor = showSettings ? Theme.SoftSelectedBorder : Theme.Border;
+        _tabSettingsBtn.BorderThickness = showSettings ? 1.5f : 1f;
+        _tabSettingsBtn.ForeColor = showSettings ? Theme.SoftSelectedText : Theme.Text;
 
         _tabDevicesBtn.Invalidate();
         _tabSettingsBtn.Invalidate();
@@ -467,7 +469,7 @@ public sealed class MainForm : Form
 
         var rmBtn = Theme.MakeButton("🗑", danger: true, minWidth: 42);
         rmBtn.Width = 42;
-        rmBtn.Font = new Font("Segoe UI Emoji", 11f);
+        rmBtn.Font = new Font("Segoe UI Symbol", 10.5f);
         new ToolTip().SetToolTip(rmBtn, Strings.BtnRemoveSelected);
         rmBtn.Anchor = AnchorStyles.Right;
         rmBtn.Margin = new Padding(0, 8, 0, 0);
@@ -595,7 +597,7 @@ public sealed class MainForm : Form
         var langFlow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, BackColor = Theme.Surface };
         foreach (var (key, label) in new[] { ("system", Strings.OptionSystem), ("en", "English"), ("ru", "Русский") })
         {
-            var b = Theme.MakeButton(label, primary: _selectedLang == key, minWidth: 105);
+            var b = Theme.MakeButton(label, softSelected: _selectedLang == key, minWidth: 108);
             b.Margin = new Padding(0, 0, 8, 4);
             b.Click += (_, _) => { _selectedLang = key; RefreshPillSelection(_langButtons, key); };
             _langButtons.Add((key, b));
@@ -607,7 +609,7 @@ public sealed class MainForm : Form
         var themeFlow = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, BackColor = Theme.Surface };
         foreach (var (key, label) in new[] { ("system", Strings.OptionThemeSystem), ("light", Strings.OptionThemeLight), ("dark", Strings.OptionThemeDark) })
         {
-            var b = Theme.MakeButton(label, primary: _selectedTheme == key, minWidth: 105);
+            var b = Theme.MakeButton(label, softSelected: _selectedTheme == key, minWidth: 108);
             b.Margin = new Padding(0, 0, 8, 4);
             b.Click += (_, _) => { _selectedTheme = key; RefreshPillSelection(_themeButtons, key); };
             _themeButtons.Add((key, b));
@@ -680,10 +682,11 @@ public sealed class MainForm : Form
         foreach (var (key, btn) in items)
         {
             bool active = string.Equals(key, selectedKey, StringComparison.OrdinalIgnoreCase);
-            btn.BaseColor = active ? Theme.Primary : Theme.Surface;
-            btn.HoverColor = active ? Theme.PrimaryHover : Theme.ButtonHover;
-            btn.BorderColor = active ? Color.Transparent : Theme.Border;
-            btn.ForeColor = active ? Color.White : Theme.Text;
+            btn.BaseColor = active ? Theme.SoftSelectedBg : Theme.Surface;
+            btn.HoverColor = active ? Theme.SoftSelectedHover : Theme.ButtonHover;
+            btn.BorderColor = active ? Theme.SoftSelectedBorder : Theme.Border;
+            btn.BorderThickness = active ? 1.5f : 1f;
+            btn.ForeColor = active ? Theme.SoftSelectedText : Theme.Text;
             btn.Invalidate();
         }
     }
