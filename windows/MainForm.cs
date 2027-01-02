@@ -296,7 +296,11 @@ public sealed class MainForm : Form
 
         _tabDevicesBtn = Theme.MakeButton(Strings.TabDevices, primary: !_showingSettings, minWidth: 110);
         _tabSettingsBtn = Theme.MakeButton(Strings.TabSettings, primary: _showingSettings, minWidth: 110);
-        var exitBtn = Theme.MakeButton(Strings.BtnExit, danger: true, minWidth: 84);
+        var exitBtn = Theme.MakeButton("✕", danger: true, minWidth: 40);
+        exitBtn.Width = 40;
+        exitBtn.Font = new Font("Segoe UI Semibold", 11f);
+        var tip = new ToolTip();
+        tip.SetToolTip(exitBtn, Strings.BtnExit);
 
         var navPanel = new FlowLayoutPanel
         {
@@ -461,7 +465,10 @@ public sealed class MainForm : Form
         _pairedList.DrawItem += DrawPairedItem;
         pairedLayout.Controls.Add(_pairedList, 0, 1);
 
-        var rmBtn = Theme.MakeButton(Strings.BtnRemoveSelected, danger: true);
+        var rmBtn = Theme.MakeButton("🗑", danger: true, minWidth: 42);
+        rmBtn.Width = 42;
+        rmBtn.Font = new Font("Segoe UI Emoji", 11f);
+        new ToolTip().SetToolTip(rmBtn, Strings.BtnRemoveSelected);
         rmBtn.Anchor = AnchorStyles.Right;
         rmBtn.Margin = new Padding(0, 8, 0, 0);
         rmBtn.Click += (_, _) => RemoveSelectedPeer();

@@ -56,11 +56,11 @@ public static class Theme
         }
         else
         {
-            Bg = Color.FromArgb(248, 250, 252);        // #F8FAFC
+            Bg = Color.FromArgb(232, 238, 245);        // #E8EEF5 (Cool Slate)
             Surface = Color.FromArgb(255, 255, 255);   // #FFFFFF
             SurfaceAlt = Color.FromArgb(241, 245, 249);// #F1F5F9
             ConsoleBg = Color.FromArgb(241, 245, 249); // #F1F5F9
-            Border = Color.FromArgb(203, 213, 225);    // #CBD5E1
+            Border = Color.FromArgb(194, 206, 222);    // #C2CEDE
             Primary = Color.FromArgb(37, 99, 235);     // #2563EB
             PrimaryHover = Color.FromArgb(29, 78, 216);
             ButtonHover = Color.FromArgb(226, 232, 240);
@@ -155,10 +155,10 @@ public static class Theme
 
     public static RoundedButton MakeButton(string text, bool primary = false, bool danger = false, bool success = false, int minWidth = 0)
     {
-        Color baseCol = primary ? Primary : success ? Success : danger ? SurfaceAlt : Surface;
-        Color hoverCol = primary ? PrimaryHover : success ? Color.FromArgb(16, 185, 129) : danger ? Danger : ButtonHover;
-        Color borderCol = primary || success ? Color.Transparent : danger ? Danger : Border;
-        Color foreCol = primary || success ? Color.White : danger ? (IsDark ? Color.FromArgb(252, 165, 165) : Danger) : Text;
+        Color baseCol = primary ? Primary : success ? Success : Surface;
+        Color hoverCol = primary ? PrimaryHover : success ? Color.FromArgb(16, 185, 129) : ButtonHover;
+        Color borderCol = primary || success ? Color.Transparent : Border;
+        Color foreCol = primary || success ? Color.White : danger ? (IsDark ? Color.FromArgb(248, 113, 113) : Color.FromArgb(220, 38, 38)) : Text;
 
         var btn = new RoundedButton
         {
@@ -253,7 +253,7 @@ public sealed class RoundedButton : Button
             g.DrawPath(pen, path);
         }
 
-        Color textColor = Enabled ? (_hovered && BorderColor == Theme.Danger ? Color.White : ForeColor) : Theme.TextMuted;
+        Color textColor = Enabled ? ForeColor : Theme.TextMuted;
         TextRenderer.DrawText(
             g,
             Text,

@@ -146,16 +146,16 @@ class MainActivity : AppCompatActivity() {
             cFocusFill = Color.parseColor("#2A3B57")
             cSuccess = Color.parseColor("#34D399")
             cWarning = Color.parseColor("#FBBF24")
-            cDanger = Color.parseColor("#B91C1C")
-            cDangerText = Color.parseColor("#FCA5A5")
+            cDanger = Color.parseColor("#F87171")
+            cDangerText = Color.parseColor("#F87171")
             cText = Color.parseColor("#F1F5F9")
             cMuted = Color.parseColor("#94A3B8")
         } else {
-            cBg = Color.parseColor("#F8FAFC")
+            cBg = Color.parseColor("#E8EEF5")
             cSurface = Color.parseColor("#FFFFFF")
             cSurfaceAlt = Color.parseColor("#F1F5F9")
             cConsoleBg = Color.parseColor("#F1F5F9")
-            cBorder = Color.parseColor("#CBD5E1")
+            cBorder = Color.parseColor("#C2CEDE")
             cCyan = Color.parseColor("#0284C7")
             cFocusRing = Color.parseColor("#2563EB")
             cFocusFill = Color.parseColor("#DBEAFE")
@@ -269,9 +269,9 @@ class MainActivity : AppCompatActivity() {
         header.addView(makeButton("⚙", primary = false, compact = true) {
             showSettingsDialog()
         }, LinearLayout.LayoutParams(dp(48), dp(42)).apply { marginEnd = dp(8) })
-        header.addView(makeButton(str.exit, primary = false, danger = true) {
+        header.addView(makeButton("✕", primary = false, compact = true, danger = true) {
             exitAppCompletely()
-        }, LinearLayout.LayoutParams(WRAP_CONTENT, dp(42)))
+        }, LinearLayout.LayoutParams(dp(44), dp(42)))
         root.addView(header)
 
         // --- Update Banner Button ---
@@ -433,18 +433,15 @@ class MainActivity : AppCompatActivity() {
             val normalFill = when {
                 primary -> cPrimary
                 success -> cSuccess
-                danger -> cSurfaceAlt
                 else -> cSurface
             }
             val normalStroke = when {
                 primary || success -> null
-                danger -> cDanger
                 else -> cBorder
             }
             val focusedFill = when {
                 primary -> cPrimaryFocus
                 success -> Color.parseColor("#10B981")
-                danger -> cDanger
                 else -> cFocusFill
             }
             val focusedStroke = if (primary || success) Color.WHITE else cFocusRing
